@@ -145,6 +145,87 @@ RS.Reconstruct = (function () {
     });
   }
 
+  /* -- The panorama path ----------------------------------------------------
+     Preferred over run() above. The sweep becomes one 360° panorama, built from
+     the recorded camera angles; the lens and the compass headings are corrected
+     from the pictures themselves; and the Space's layout model reads the room
+     off it. One upload of ~150 KB instead of eighteen frames. */
+  var PANO_FRAMES = 48;     // plenty to cover a turn; keeps memory under ~50 MB
+  var PANO_FRAME_W = 360;   // tested: stitches a 1024 x 512 panorama to 49 dB
+
+  function pause() { return new Promise(function (r) { setTimeout(r, 30); }); }
+
+  function runLayout(frames, opts, onProgress) {
+    function say(msg) { if (onProgress) onProgress(msg); }
+    var P = RS.Panorama;
+    var report = {};
+
+    if (!frames || !frames.length) return Promise.reject(new Error('Record a sweep first.'));
+    if (!RS.AI.spaceEnabled()) {
+      return Promise.reject(new Error('No Space is configured. Add its address in Settings.'));
+    }
+
+    var chosen = P.chooseFrames(frames, PANO_FRAMES);
+    say('Reading ' + chosen.length + ' frames…');
+
+    return P.loadFrames(chosen, PANO_FRAME_W).then(function (loaded) {
+      if (loaded.length < 6) throw new Error('Too few frames could be read to build a panorama.');
+      say('Checking the lens…');
+      return pause().then(function () {
+        /* The phone does not report its field of view. The right value is the
+           one at which overlapping frames agree. */
+        var cal = P.calibrateFov(loaded, opts.fovDeg);
+        report.fovDeg = cal ? cal.fov : opts.fovDeg;
+        report.fovSolved = !!cal;
+        say('Straightening the compass…');
+        return pause().then(function () {
+          var ref = P.refineHeadings(loaded, report.fovDeg);
+          var offs = ref.offsets.slice().sort(function (a, b) { return a - b; });
+          report.headingCorrectionDeg = offs.length ? +(offs[offs.length - 1] - offs[0]).toFixed(1) : 0;
+          say('Stitching the panorama…');
+          return pause().then(function () {
+            var st = P.stitch(ref.frames, report.fovDeg, 1024, 512);
+            report.floorBand = st.floorBand;
+            report.ceilingBand = st.ceilingBand;
+            report.coverage = st.coverage;
+            report.panorama = P.toDataUrl(st.image, 0.88);
+            if (st.floorBand < 0.55 || st.ceilingBand < 0.55) {
+              var which = st.floorBand < st.ceilingBand ? 'floor' : 'ceiling';
+              var err = new Error('The sweep only saw ' +
+                Math.round(Math.min(st.floorBand, st.ceilingBand) * 100) +
+                '% of where the walls meet the ' + which + '. Turn round once more, aiming a ' +
+                'little ' + (which === 'floor' ? 'lower' : 'higher') + '.');
+              err.report = report;
+              throw err;
+            }
+            say('Reading the room (' + Math.round(report.panorama.length / 1024) + ' KB)…');
+            return callSpace('layout', [report.panorama, opts.cameraHeight, false], 180000);
+          });
+        });
+      });
+    }).then(function (res) {
+      if (!res || res.ok === false) {
+        var err = new Error((res && res.error) || 'The layout model returned nothing.');
+        err.report = report;
+        throw err;
+      }
+      res.report = report;
+      return res;
+    });
+  }
+
+  /* Prefer the panorama path; fall back to per-frame segmentation if the Space
+     is an older deployment without the layout endpoint. */
+  function runBest(frames, opts, onProgress) {
+    return runLayout(frames, opts, onProgress).catch(function (e) {
+      var msg = String(e && e.message || '');
+      var missing = /\b404\b|not found|No such|rejected the request/i.test(msg);
+      if (!missing) throw e;
+      if (onProgress) onProgress('The Space has no layout model yet — using the older method…');
+      return run(frames, opts, onProgress);
+    });
+  }
+
   /* Space result -> a room on the schema. Every number is re-validated here;
      nothing from the network is trusted straight into the model. */
   function toRoom(res, name, type, opts) {
@@ -205,6 +286,8 @@ RS.Reconstruct = (function () {
 
   return {
     run: run,
+    runLayout: runLayout,
+    runBest: runBest,
     toRoom: toRoom,
     chooseFrames: chooseFrames,
     MAX_FRAMES: MAX_FRAMES

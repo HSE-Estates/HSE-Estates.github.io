@@ -122,11 +122,22 @@ capture method and whether the scale was corrected against a measured wall.
 
 *Record a sweep* (default). Stand in the middle, press **Record**, turn slowly
 all the way round, press **Stop**. The app captures about four frames a second,
-each one stored with the phone's orientation at that instant. Then you slide
-back through the frames and tap the corners on still pictures — no time
-pressure, no holding steady, and you can take as long as you like over each one.
-The measurement is identical to tapping live, because it is the same ray cast
-against the pose recorded with that frame.
+each one stored with the phone's orientation at that instant.
+
+Then press **Build plan automatically**. No tapping:
+
+1. The frames are stitched into one 360° panorama **from the recorded angles
+   alone** — no feature matching, so plain walls are no obstacle.
+2. The lens is worked out from the pictures (the field of view at which
+   overlapping frames agree), and each frame's compass heading is nudged until
+   its overlaps line up. Indoors the compass is the weakest sensor.
+3. The panorama goes to the Hugging Face Space, where **HorizonNet** — trained
+   on 20,077 panoramas of real furnished homes — reads the corners, walls,
+   floor and ceiling lines, doors, windows and furniture.
+4. You see the panorama it read, the room it built, and accept or discard it.
+
+You can still tap corners on the still frames by hand if you prefer, or if the
+Space is unavailable.
 
 *Tap live.* The original: aim and tap while standing still. Faster once you are
 used to it, and harder in a cluttered or dark room.
@@ -253,6 +264,8 @@ js/core/brand.js           site logo and organisation name from branding/
 js/core/store.js           state, undo/redo, localStorage
 js/capture/orientation.js  device orientation → rotation matrix
 js/capture/sweep.js        record frames with their poses, scrub them afterwards
+js/capture/panorama.js     stitch a sweep into a 360° panorama; solve lens and headings
+js/capture/reconstruct.js  send it to the Space, turn the answer into a room
 js/capture/raycast.js      ray→floor, bearing→wall, lens solving, scale correction
 js/capture/scan.js         the guided capture flow
 js/render/symbols.js       architectural symbol library

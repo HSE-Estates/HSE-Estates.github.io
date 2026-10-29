@@ -66,10 +66,16 @@ These are organisational tasks, not code, and none of them can be done from here
    protocol and the pass criteria. The claim printed on the PDF should not be
    relied on organisationally until it has been tested on real rooms and the
    results recorded.
-5. **Hosting decision.** GitHub Pages is public. That is fine for the app itself
+5. **Model weights licence.** The automatic plan uses HorizonNet weights trained
+   on the Zillow Indoor Dataset. The code is MIT, but the authors state the
+   weights carry the training dataset's terms, which are for research and
+   non-commercial use. Whether a public-sector service tool falls inside that
+   needs a decision before rollout. The manual paths — tapping corners live or
+   on recorded frames — use no model at all.
+6. **Hosting decision.** GitHub Pages is public. That is fine for the app itself
    — it contains no data — but an organisation may want it on its own domain
    with its own certificate.
-6. **Browser support statement.** Scanning needs `DeviceOrientationEvent` and
+7. **Browser support statement.** Scanning needs `DeviceOrientationEvent` and
    `getUserMedia` on `https`. It works on current iOS Safari and Android Chrome.
    It does not work in a desktop browser with no motion sensor, where the app
    falls back to drawing by hand. Managed devices with locked-down browsers need

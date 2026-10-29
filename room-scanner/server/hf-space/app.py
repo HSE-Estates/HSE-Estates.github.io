@@ -987,6 +987,342 @@ def detect(image_data_url, fov_deg=66.0):
     }
 
 
+# --------------------------------------------------------------------------
+# LAYOUT — the panorama path, and the one the app now uses first.
+#
+# HorizonNet (Sun et al., CVPR 2019; MIT licence) reads a 360° panorama taken
+# from one standing point and predicts, for every column, where the ceiling
+# meets the wall, where the floor meets the wall, and how likely that column is
+# to be a corner. It is trained here on the Zillow Indoor Dataset — 20,077
+# panoramas of real, furnished homes — which is the closest public match to the
+# rooms this app is for.
+#
+# Two reasons it beats the segmentation route above:
+#   * It is trained end to end on the exact question — "where are the walls of
+#     this room" — rather than inferring walls from where the floor stops.
+#   * It derives the corners from the CEILING line and infers the floor from
+#     it, so furniture against a wall does not pull the wall inwards.
+#
+# The app stitches the sweep into the panorama itself, from the recorded camera
+# angles, so the panorama arrives gravity-aligned. HorizonNet normally needs a
+# vanishing-point pass for that; here it is free.
+#
+# Code is fetched from the upstream repository pinned to one commit, so the
+# model the app was tested against is the model it runs. Weights come from the
+# authors' own Hugging Face repository. The weights carry the licence of the
+# dataset they were trained on (ZInD: non-commercial) — see README.
+# --------------------------------------------------------------------------
+HN_COMMIT = "43b7fdea131e306f781a57b5476dd37390040fa5"
+HN_FILES = ["model.py", "misc/__init__.py", "misc/post_proc.py", "misc/utils.py"]
+HN_DIR = "/tmp/horizonnet"
+HN_REPO = "sunset1995/HorizonNet"
+HN_WEIGHTS = "resnet50_rnn__zind.pth"
+
+_hn = None
+
+
+def _fetch_horizonnet():
+    import os
+    import sys
+    import urllib.request
+    for rel in HN_FILES:
+        dest = os.path.join(HN_DIR, rel)
+        if os.path.exists(dest):
+            continue
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        url = "https://raw.githubusercontent.com/sunset1995/HorizonNet/%s/%s" % (HN_COMMIT, rel)
+        urllib.request.urlretrieve(url, dest)
+    if HN_DIR not in sys.path:
+        sys.path.insert(0, HN_DIR)
+
+
+def horizonnet():
+    """Load HorizonNet once, on the CPU; the GPU function moves it across."""
+    global _hn
+    if _hn is not None:
+        return _hn
+    _fetch_horizonnet()
+    import torch
+    import torchvision
+    from huggingface_hub import hf_hub_download
+
+    # Building the network normally downloads ~100 MB of ImageNet weights for
+    # the backbone, every one of which the checkpoint then overwrites. Skip it:
+    # a faster cold start and one fewer thing that can fail.
+    original = torchvision.models.resnet50
+    torchvision.models.resnet50 = lambda *a, **k: original(weights=None)
+    try:
+        from model import HorizonNet
+        path = hf_hub_download(HN_REPO, HN_WEIGHTS)
+        ckpt = torch.load(path, map_location="cpu", weights_only=False)
+        net = HorizonNet(**ckpt["kwargs"])
+        net.load_state_dict(ckpt["state_dict"])
+        net.eval()
+    finally:
+        torchvision.models.resnet50 = original
+
+    import misc.post_proc as post_proc
+    _hn = (net, post_proc)
+    return _hn
+
+
+def _find_peaks(signal, r, min_v, n=None):
+    from scipy.ndimage import maximum_filter
+    max_v = maximum_filter(signal, size=r, mode="wrap")
+    loc = np.where(max_v == signal)[0]
+    loc = loc[signal[loc] > min_v]
+    if n is not None:
+        order = np.argsort(-signal[loc])
+        loc = loc[order[:n]]
+        loc = loc[np.argsort(loc)]
+    return loc, signal[loc]
+
+
+def _hn_infer(net, post_proc, x, device, force_cuboid=False):
+    """HorizonNet's own inference(), reproduced with test-time augmentation.
+
+    Flip plus three rotations: the model sees the room eight ways round and the
+    answers are averaged, which steadies the corner signal on a stitched
+    panorama whose seams it was never trained on.
+    """
+    import torch
+    from shapely.geometry import Polygon
+
+    H, W = x.shape[2], x.shape[3]
+    variants = [("", x)]
+    variants.append(("flip", torch.flip(x, dims=[3])))
+    for frac in (0.25, 0.5, 0.75):
+        s = int(round(frac * W))
+        variants.append(("rot %d" % s, torch.roll(x, s, dims=3)))
+
+    batch = torch.cat([v for _, v in variants], 0).to(device)
+    y_bon, y_cor = net(batch)
+    y_bon = y_bon.detach().cpu().numpy()
+    y_cor = torch.sigmoid(y_cor).detach().cpu().numpy()
+
+    undone_b, undone_c = [], []
+    for i, (kind, _) in enumerate(variants):
+        b, c = y_bon[i], y_cor[i]
+        if kind == "flip":
+            b, c = b[..., ::-1], c[..., ::-1]
+        elif kind.startswith("rot"):
+            s = int(kind.split()[1])
+            b, c = np.roll(b, -s, axis=-1), np.roll(c, -s, axis=-1)
+        undone_b.append(b)
+        undone_c.append(c)
+    y_bon = np.mean(undone_b, 0)
+    y_cor = np.mean(undone_c, 0)[0]
+
+    y_bon = (y_bon / np.pi + 0.5) * H - 0.5
+    y_bon[0] = np.clip(y_bon[0], 1, H / 2 - 1)
+    y_bon[1] = np.clip(y_bon[1], H / 2 + 1, H - 2)
+
+    z0 = 50
+    _, z1 = post_proc.np_refine_by_fix_z(*y_bon, z0)
+
+    r = int(round(W * 0.05 / 2))
+    min_v = 0 if force_cuboid else 0.05
+    xs, strengths = _find_peaks(y_cor, r=r, min_v=min_v, n=4 if force_cuboid else None)
+    cor, xy_cor = post_proc.gen_ww(xs, y_bon[0], z0, tol=abs(0.16 * z1 / 1.6), force_cuboid=force_cuboid)
+
+    fell_back = False
+    if not force_cuboid:
+        xy2d = np.zeros((len(xy_cor), 2), np.float32)
+        for i in range(len(xy_cor)):
+            xy2d[i, xy_cor[i]["type"]] = xy_cor[i]["val"]
+            xy2d[i, xy_cor[i - 1]["type"]] = xy_cor[i - 1]["val"]
+        if len(xy2d) < 3 or not Polygon(xy2d).is_valid:
+            # A self-intersecting outline is worse than a plain box: fall back
+            # to the four strongest corners, and say so.
+            xs, strengths = _find_peaks(y_cor, r=r, min_v=0, n=4)
+            cor, xy_cor = post_proc.gen_ww(xs, y_bon[0], z0, tol=abs(0.16 * z1 / 1.6), force_cuboid=True)
+            fell_back = True
+
+    cor = np.hstack([cor, post_proc.infer_coory(cor[:, 1], z1 - z0, z0)[:, None]])
+    return {
+        "cor": cor, "z0": float(z0), "z1": float(z1), "W": W, "H": H,
+        "strengths": [float(s) for s in strengths], "fell_back": fell_back,
+        "corner_signal": y_cor,
+    }
+
+
+def _bearing(u):
+    """Panorama column fraction -> compass bearing in radians (north at centre)."""
+    return (u - 0.5) * 2.0 * math.pi
+
+
+def _elevation(v):
+    return (0.5 - v) * math.pi
+
+
+def _pano_openings(masks, W, labels, op_type):
+    """Door and window spans straight from panorama columns.
+
+    In an equirectangular panorama a column IS a bearing, so no camera model is
+    involved at all: the left and right edges of a door's mask are its two
+    jambs. The client intersects those bearings with the wall it has already
+    measured, exactly as it does for a tapped jamb.
+    """
+    mask = union(masks, labels)
+    if mask is None:
+        return []
+    cols = mask.any(axis=0)
+    if not cols.any():
+        return []
+    # Roll so the scan starts in a gap; a door straddling the seam stays whole.
+    gaps = np.flatnonzero(~cols)
+    shift = int(gaps[0]) if gaps.size else 0
+    rolled = np.roll(cols, -shift)
+    out, x = [], 0
+    while x < W:
+        if not rolled[x]:
+            x += 1
+            continue
+        start = x
+        while x < W and rolled[x]:
+            x += 1
+        end = x - 1
+        if end - start + 1 < max(6, W * 0.012):
+            continue
+        a = ((start + shift) % W + 0.5) / W
+        b = ((end + shift) % W + 0.5) / W
+        span_cols = (np.arange(start, end + 1) + shift) % W
+        cover = float(mask[:, span_cols].mean())
+        out.append({
+            "type": op_type,
+            "bearing_from": round(math.degrees(_bearing(a)) % 360.0, 2),
+            "bearing_to": round(math.degrees(_bearing(b)) % 360.0, 2),
+            "confidence": round(min(0.7, 0.3 + cover * 2.0), 3),
+        })
+    return out
+
+
+def _pano_objects(masks, W, H, camera_height):
+    """Furniture from panorama segmentation, one item per connected region."""
+    from scipy.ndimage import label as cc_label
+    out = []
+    for name, mask in masks.items():
+        mapped = SEG_OBJECTS.get(name)
+        if not mapped:
+            continue
+        lab, n = cc_label(mask)
+        for k in range(1, n + 1):
+            ys, xs = np.nonzero(lab == k)
+            if xs.size < W * H * 0.0015:
+                continue
+            base = float(np.percentile(ys, 98))
+            el = _elevation((base + 0.5) / H)
+            if el > -0.05:
+                continue                  # its base is not on the floor in view
+            # A region can straddle the seam; take the circular mean column.
+            ang = (xs + 0.5) / W * 2 * math.pi
+            cu = (math.atan2(np.sin(ang).mean(), np.cos(ang).mean()) / (2 * math.pi)) % 1.0
+            b = _bearing(cu)
+            rr = camera_height / math.tan(-el)
+            if rr > 15:
+                continue
+            out.append({
+                "type": mapped, "label": name,
+                "x": round(rr * math.sin(b), 3), "y": round(-rr * math.cos(b), 3),
+                "confidence": round(min(0.5, 0.2 + xs.size / float(W * H) * 4), 3),
+            })
+    return out
+
+
+@spaces.GPU(duration=90)
+def layout(pano_data_url, camera_height=1.45, force_cuboid=False):
+    """A 360° panorama from one standing point -> a finished room."""
+    import torch
+
+    try:
+        img = decode(pano_data_url)
+    except Exception as exc:
+        return {"ok": False, "error": "Could not read the panorama: %s" % exc}
+    if img.size != (1024, 512):
+        img = img.resize((1024, 512), Image.BICUBIC)
+    camera_height = float(camera_height or 1.45)
+
+    try:
+        net, post_proc = horizonnet()
+    except Exception as exc:
+        return {"ok": False, "error": "The layout model could not be loaded: %s" % exc}
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    net = net.to(device)
+    arr = np.asarray(img, dtype=np.float32)[..., :3].transpose(2, 0, 1) / 255.0
+    x = torch.from_numpy(arr[None].copy())
+
+    with torch.no_grad():
+        res = _hn_infer(net, post_proc, x, device, force_cuboid=bool(force_cuboid))
+
+    cor, z0, z1 = res["cor"], res["z0"], res["z1"]
+    W, H = res["W"], res["H"]
+
+    # Each corner column carries a ceiling row and a floor row. The floor row
+    # with the camera height gives metres directly: the same ray cast the
+    # browser uses, with the angles read off the panorama instead of a sensor.
+    # HorizonNet's rows are pixel rows offset by half a pixel, so (row + 0.5)/H
+    # is the exact inverse of its own boundary mapping.
+    points = []
+    for c in cor:
+        u = (c[0] + 0.5) / W
+        v_floor = (c[2] + 0.5) / H
+        b = _bearing(u)
+        e = _elevation(v_floor)
+        if e >= -0.01:
+            return {"ok": False, "error": "A corner came back above the horizon; the panorama "
+                    "probably has a gap where the floor should be."}
+        r = camera_height / math.tan(-e)
+        points.append([round(r * math.sin(b), 3), round(-r * math.cos(b), 3)])
+
+    if len(points) < 3:
+        return {"ok": False, "error": "Fewer than three corners were found."}
+
+    # z0 is the ceiling's distance above the camera and |z1| the floor's
+    # distance below it, in the model's own unit. Their ratio is scale-free.
+    ceiling_height = camera_height * (z0 + abs(z1)) / abs(z1) if z1 else None
+
+    area = 0.0
+    for i in range(len(points)):
+        x1, y1 = points[i]
+        x2, y2 = points[(i + 1) % len(points)]
+        area += x1 * y2 - x2 * y1
+    area = abs(area) / 2.0
+
+    # Doors, windows and furniture from the same panorama.
+    openings, objects = [], []
+    try:
+        masks = masks_by_label(segmenter()(img))
+        openings = (_pano_openings(masks, W, DOOR_LABELS, "door") +
+                    _pano_openings(masks, W, WINDOW_LABELS, "window"))
+        objects = _pano_objects(masks, W, H, camera_height)
+    except Exception:
+        pass                                # the outline stands on its own
+
+    strengths = res["strengths"]
+    corner_conf = float(np.mean(strengths)) if strengths else 0.0
+    return {
+        "ok": True,
+        "method": "horizonnet",
+        "points": points,
+        "openings": openings[:12],
+        "objects": objects[:20],
+        "area_sqm": round(area, 2),
+        "ceiling_height_m": round(ceiling_height, 2) if ceiling_height else None,
+        "confidence": round(min(0.85, 0.35 + corner_conf * 0.5), 3),
+        "coverage": 1.0,
+        "diagnostics": {
+            "corners": len(points),
+            "corner_strengths": [round(s, 3) for s in strengths],
+            "fell_back_to_box": res["fell_back"],
+            "z0": round(z0, 2), "z1": round(z1, 2),
+            "weights": HN_WEIGHTS, "code_commit": HN_COMMIT[:12],
+        },
+        "note": "Layout by HorizonNet on a panorama stitched from the recorded camera angles. "
+                "Scale follows the camera height supplied; correct it against one measured wall.",
+    }
+
+
 with gr.Blocks(title="Room Scanner — reconstruction") as demo:
     gr.Markdown(
         "## Room Scanner\n"
@@ -996,6 +1332,16 @@ with gr.Blocks(title="Room Scanner — reconstruction") as demo:
         "is needed: segmentation finds the wall-floor line and trigonometry "
         "does the measuring."
     )
+    with gr.Tab("Layout"):
+        pano_in = gr.Textbox(label="Panorama data URL (equirectangular, 2:1)", lines=3)
+        with gr.Row():
+            hl_in = gr.Number(label="Camera height (m)", value=1.45)
+            cub_in = gr.Checkbox(label="Force a plain four-wall box", value=False)
+        layout_out = gr.JSON(label="Room")
+        gr.Button("Build layout", variant="primary").click(
+            layout, inputs=[pano_in, hl_in, cub_in],
+            outputs=layout_out, api_name="layout",
+        )
     with gr.Tab("Reconstruct"):
         frames_in = gr.Textbox(
             label='Frames JSON — [{"image": "data:image/jpeg;base64,...", '

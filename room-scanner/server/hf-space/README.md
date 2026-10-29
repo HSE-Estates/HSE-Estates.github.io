@@ -32,7 +32,60 @@ cd room-scanner-assist && git add . && git commit -m "assist service" && git pus
 4. In the app: **Settings → Optional heavy processing**, paste
    `https://<you>-room-scanner-assist.hf.space`.
 
-## The reconstruct endpoint
+## The layout endpoint — what the app uses first
+
+```
+POST {space}/gradio_api/call/layout
+data: [panoramaDataUrl, cameraHeight, forceBox]
+```
+
+The phone stitches its sweep into one 1024 x 512 equirectangular panorama, from
+the camera angles it recorded, and sends that — about 64 KB. The Space runs
+**HorizonNet** (Sun et al., CVPR 2019) on it and returns the finished room:
+`points`, `openings`, `objects`, `area_sqm`, `ceiling_height_m`, `confidence`
+and `diagnostics`.
+
+HorizonNet predicts, for every column of the panorama, where the ceiling meets
+the wall, where the floor meets the wall, and how likely that column is to be a
+corner. It works the corners out from the **ceiling** line, which is why a sofa
+against a wall does not pull the wall in.
+
+### Verified so far
+
+| Check | Result |
+|---|---|
+| Stitching, exact angles | 0.36 grey levels from the true panorama (49 dB) |
+| Lens guessed 70°, really 62° | solved back to 62° from the overlaps |
+| Compass error ±2° per frame | corrected to 0.26° RMS |
+| Full app pipeline, 48 frames, wobbly hand, wrong lens, compass drift | 2.2 s, 64 KB upload, 7–9 grey levels off in the bands the model reads |
+| Corner → metres conversion, fed HorizonNet's own demo answer | 8 corners, every wall at 0/90/180/270°, 27.2 m², 3.08 m ceiling |
+| Doors and windows across the panorama seam | come back whole |
+
+**Not yet verified: HorizonNet itself reading a stitched panorama.** That has to
+run on the Space. The first real sweep is that test.
+
+### Code and weights
+
+The four HorizonNet files the endpoint needs (`model.py`, `misc/post_proc.py`,
+`misc/utils.py`, `misc/__init__.py`) are fetched at first use from the upstream
+repository **pinned to commit `43b7fdea`**, so the model the app was built
+against is the model it runs. Code licence: MIT.
+
+Weights are `resnet50_rnn__zind.pth` from the authors' own Hugging Face
+repository, `sunset1995/HorizonNet` — trained on the Zillow Indoor Dataset,
+20,077 panoramas of real furnished homes.
+
+**Licence point to settle before organisational use:** the authors state that by
+downloading the weights you accept the terms of the dataset they were trained
+on. The Zillow Indoor Dataset, and Structured3D behind the alternative weights,
+are released for research and non-commercial use. Whether an HSE service tool
+falls inside that is a question for whoever signs the tool off, not one the code
+can answer. Swapping weights is one constant, `HN_WEIGHTS`, in `app.py`.
+
+The first call after a cold start downloads the weights (135 MB) and the
+segmentation model, so expect a minute. Later calls take a few seconds.
+
+## The reconstruct endpoint — the fallback
 
 ```
 POST {space}/gradio_api/call/reconstruct

@@ -448,8 +448,30 @@ RS.UI = (function () {
         return '<option value="' + t.id + '">' + t.label + '</option>';
       }).join('');
 
+      /* Carry what was learned about the phone and the room into the model. */
+      var rep = res.report || {};
+      if (rep.fovDeg) room.capture.fovDeg = rep.fovDeg;
+      if (res.ceiling_height_m && res.ceiling_height_m > 1.8 && res.ceiling_height_m < 6) {
+        room.ceilingHeight = res.ceiling_height_m;
+      }
+      if (rep.fovSolved && rep.fovDeg) Store.saveSettings({ fovDeg: rep.fovDeg });
+
+      /* Show what the model actually read. A panorama with a smeared seam or a
+         grey band where the floor should be explains a wrong plan at a glance. */
+      var panoHtml = rep.panorama
+        ? '<img src="' + rep.panorama + '" alt="The panorama the plan was read from" ' +
+          'style="width:100%;border-radius:var(--r-md);margin-bottom:10px;display:block">'
+        : '';
+      var facts = [];
+      if (res.method === 'horizonnet') facts.push('Read by the room-layout model');
+      if (rep.fovDeg) facts.push('lens ' + Math.round(rep.fovDeg) + '°' + (rep.fovSolved ? ' (worked out from the pictures)' : ''));
+      if (rep.headingCorrectionDeg) facts.push('compass straightened by up to ' + rep.headingCorrectionDeg + '°');
+      if (res.ceiling_height_m) facts.push('ceiling ' + Number(res.ceiling_height_m).toFixed(2) + ' m');
+      if (res.diagnostics && res.diagnostics.fell_back_to_box) facts.push('outline simplified to a box');
+
       closeModal();
-      openModal('The plan it built', '' +
+      openModal('The plan it built', panoHtml +
+        (facts.length ? '<p class="hint" style="margin:0 0 10px">' + escapeHtml(facts.join(' · ')) + '</p>' : '') +
         '<div class="row" style="margin-bottom:12px">' +
           '<div><div class="hint">Floor area</div><b style="font-size:1.3rem">' +
             G.formatArea(area, Store.state.project.presentation.dimensionUnits) + '</b></div>' +
@@ -501,8 +523,13 @@ RS.UI = (function () {
           ' · used: ' + (d.used || 0) +
           ' · with no floor found: ' + (d.no_floor || 0) + '</p>';
       }
+      var seen = e.report && e.report.panorama
+        ? '<p class="hint" style="margin:12px 0 6px">What the sweep captured — grey is where nothing was in shot:</p>' +
+          '<img src="' + e.report.panorama + '" alt="The panorama from this sweep" ' +
+          'style="width:100%;border-radius:var(--r-md);display:block">'
+        : '';
       openModal('It could not build the plan', '' +
-        '<div class="notice error">' + escapeHtml(e.message) + '</div>' + extra +
+        '<div class="notice error">' + escapeHtml(e.message) + '</div>' + extra + seen +
         '<p class="hint" style="margin-top:12px">Most often this is the camera being held too high, ' +
         'so the bottom of the walls never appears. Point it down a little and sweep again. You can ' +
         'always fall back to tapping the corners.</p>',

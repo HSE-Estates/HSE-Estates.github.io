@@ -465,11 +465,11 @@ RS.Scan = (function () {
   var SWEEP_TEXT = {
     idle: {
       title: 'Record a sweep',
-      body: 'Stand in the middle of the room. Press Record and turn slowly all the way round, keeping the wall-floor line in shot. Press Stop, then tap the corners on the still pictures — no rush, and you can zoom in.'
+      body: 'Stand in the middle of the room, phone upright and roughly level. Press Record and turn slowly all the way round on the spot. Press Stop, then Build plan automatically.'
     },
     recording: {
       title: 'Turn slowly on the spot',
-      body: 'Do not walk — turn where you stand. Keep the bottom of the walls in frame. Around five seconds per wall is plenty.'
+      body: 'Do not walk — turn where you stand, keeping the phone upright. Where the walls meet the floor and the ceiling should both be in shot. About five seconds per wall. For a tall room, go round a second time aiming a little higher.'
     },
     review: {
       title: 'Now tap the corners',
@@ -736,7 +736,7 @@ RS.Scan = (function () {
       RS.UI.toast('You only turned about ' + sw.swept + '°, so the far side of the room ' +
         'was never in shot. Expect gaps.', 'warn');
     }
-    return RS.Reconstruct.run(RS.Sweep.frames, opts, onProgress)
+    return RS.Reconstruct.runBest(RS.Sweep.frames, opts, onProgress)
       .then(function (res) {
         return { result: res, options: { cameraHeight: opts.cameraHeight, fovDeg: opts.fovDeg } };
       });
