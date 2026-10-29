@@ -155,6 +155,7 @@ RS.Schema = (function () {
         cameraHeight: 1.45,
         fovDeg: 66,
         scaleCorrected: false,
+        scaleSource: 'assumed',    // assumed | doors | tape
         capturedAt: null
       },
       notes: ''
@@ -449,6 +450,8 @@ RS.Schema = (function () {
         room.capture.cameraHeight = num(r.capture.cameraHeight, 1.45);
         room.capture.fovDeg = num(r.capture.fovDeg, 66);
         room.capture.scaleCorrected = !!r.capture.scaleCorrected;
+        room.capture.scaleSource = room.capture.scaleCorrected ? 'tape'
+          : r.capture.scaleSource === 'doors' ? 'doors' : 'assumed';
         room.capture.capturedAt = r.capture.capturedAt || null;
       }
       (Array.isArray(r.points) ? r.points : []).forEach(function (pt) {

@@ -415,6 +415,14 @@ RS.UI = (function () {
 
   /* The automatic path: hand the sweep to the Space, get a room back, name it,
      put it on the plan. No tapping anywhere in here. */
+  function nextText(sizedFromDoors) {
+    return 'Everything here was measured from the pictures, not drawn by hand — treat it as a ' +
+      'first draft and drag anything that looks wrong. ' + (sizedFromDoors
+        ? 'The size comes from the doors, so no tape is needed. You will be offered an optional ' +
+          'wall measurement next to make it exact.'
+        : 'You will be asked for one tape measurement next, which is what makes the dimensions real.');
+  }
+
   function autoBuildFlow() {
     var progress = 'Starting…';
     openModal('Building the plan', '' +
@@ -431,29 +439,49 @@ RS.UI = (function () {
     }
 
     RS.Scan.autoBuild(say).then(function (out) {
-      var res = out.result;
-      var room;
+      var raw = out.result;
+      var rep = raw.report || {};
+      var R = RS.Reconstruct;
+
+      /* The doors in the room are a ruler: a standard door is close to 2 m
+         everywhere. When two separate doors agree on how high the phone was,
+         that beats the height typed into Settings, so it is used — and said so
+         on screen with a box to untick. One door alone is only offered. */
+      var doors = R.doorScale(raw);
+      var useDoors = !!(doors && doors.agreed);
+
+      function build(withDoors) {
+        var h = withDoors ? doors.cameraHeight : out.options.cameraHeight;
+        var res = withDoors ? R.scaleResult(raw, h / out.options.cameraHeight) : raw;
+        var opts = Object.assign({}, out.options, { cameraHeight: h });
+        var r = R.toRoom(res, 'Scanned room', 'other', opts);
+        RS.Scan.mergeTapped(r);
+        /* Carry what was learned about the phone and the room into the model. */
+        if (rep.fovDeg) r.capture.fovDeg = rep.fovDeg;
+        if (res.ceiling_height_m && res.ceiling_height_m > 1.8 && res.ceiling_height_m < 6) {
+          r.ceilingHeight = res.ceiling_height_m;
+        }
+        r.capture.scaleSource = withDoors ? 'doors' : 'assumed';
+        return { room: r, res: res };
+      }
+
+      var built, room, res;
       try {
-        room = RS.Reconstruct.toRoom(res, 'Scanned room', 'other', out.options);
-        RS.Scan.mergeTapped(room);
+        built = build(useDoors);
       } catch (e) {
         closeModal();
         toast(e.message, 'error');
         return;
       }
+      room = built.room;
+      res = built.res;
 
       var area = S.roomArea(room);
-      var coverage = Math.round((Number(res.coverage) || 0) * 100);
+      var coverage = Math.round((Number(raw.coverage) || 0) * 100);
       var types = S.ROOM_TYPES.map(function (t) {
         return '<option value="' + t.id + '">' + t.label + '</option>';
       }).join('');
 
-      /* Carry what was learned about the phone and the room into the model. */
-      var rep = res.report || {};
-      if (rep.fovDeg) room.capture.fovDeg = rep.fovDeg;
-      if (res.ceiling_height_m && res.ceiling_height_m > 1.8 && res.ceiling_height_m < 6) {
-        room.ceilingHeight = res.ceiling_height_m;
-      }
       if (rep.fovSolved && rep.fovDeg) Store.saveSettings({ fovDeg: rep.fovDeg });
 
       /* Show what the model actually read. A panorama with a smeared seam or a
@@ -462,19 +490,44 @@ RS.UI = (function () {
         ? '<img src="' + rep.panorama + '" alt="The panorama the plan was read from" ' +
           'style="width:100%;border-radius:var(--r-md);margin-bottom:10px;display:block">'
         : '';
+      var diag = raw.diagnostics || {};
       var facts = [];
-      if (res.method === 'horizonnet') facts.push('Read by the room-layout model');
+      if (raw.method === 'horizonnet') {
+        var n = (diag.models || []).length;
+        facts.push(n > 1 ? 'Read by ' + n + ' room-layout models voting' : 'Read by the room-layout model');
+        if (n > 1 && typeof diag.model_agreement === 'number') {
+          facts.push(diag.model_agreement >= 0.75 ? 'they agreed closely'
+            : diag.model_agreement >= 0.4 ? 'they mostly agreed' : 'they disagreed — check the walls');
+        }
+      }
       if (rep.fovDeg) facts.push('lens ' + Math.round(rep.fovDeg) + '°' + (rep.fovSolved ? ' (worked out from the pictures)' : ''));
       if (rep.headingCorrectionDeg) facts.push('compass straightened by up to ' + rep.headingCorrectionDeg + '°');
-      if (res.ceiling_height_m) facts.push('ceiling ' + Number(res.ceiling_height_m).toFixed(2) + ' m');
-      if (res.diagnostics && res.diagnostics.fell_back_to_box) facts.push('outline simplified to a box');
+      if (diag.fell_back_to_box) facts.push('outline simplified to a box');
+
+      function ceilingText(r) {
+        return r.ceiling_height_m ? 'Ceiling ' + Number(r.ceiling_height_m).toFixed(2) + ' m' : '';
+      }
+      var scaleHtml = '';
+      if (doors) {
+        scaleHtml = '<div class="notice" style="margin:0 0 10px">' +
+          '<label class="check" style="margin:0"><input type="checkbox" id="ab-doors"' +
+            (useDoors ? ' checked' : '') + '> Size the room from the doors</label>' +
+          '<div class="hint" style="margin-top:4px">' + escapeHtml(
+            (doors.doors > 1 ? doors.doors + ' doors' : 'One door') + ' put the phone at ' +
+            doors.cameraHeight.toFixed(2) + ' m; Settings says ' +
+            out.options.cameraHeight.toFixed(2) + ' m. ' +
+            (doors.agreed ? 'Separate doors agree, so this is used.'
+              : 'Only one reading, so it is not used unless you tick it.')) + '</div></div>';
+      }
 
       closeModal();
       openModal('The plan it built', panoHtml +
         (facts.length ? '<p class="hint" style="margin:0 0 10px">' + escapeHtml(facts.join(' · ')) + '</p>' : '') +
+        scaleHtml +
         '<div class="row" style="margin-bottom:12px">' +
-          '<div><div class="hint">Floor area</div><b style="font-size:1.3rem">' +
-            G.formatArea(area, Store.state.project.presentation.dimensionUnits) + '</b></div>' +
+          '<div><div class="hint">Floor area</div><b style="font-size:1.3rem" id="ab-area">' +
+            G.formatArea(area, Store.state.project.presentation.dimensionUnits) + '</b>' +
+            '<div class="hint" id="ab-ceiling">' + escapeHtml(ceilingText(res)) + '</div></div>' +
           '<div><div class="hint">Corners</div><b style="font-size:1.3rem">' + room.points.length + '</b></div>' +
           '<div><div class="hint">Openings</div><b style="font-size:1.3rem">' + room.openings.length + '</b></div>' +
           '<div><div class="hint">Items</div><b style="font-size:1.3rem">' + room.objects.length + '</b></div>' +
@@ -487,9 +540,7 @@ RS.UI = (function () {
           '<input type="text" id="ab-name" value="Room ' +
           ((Store.state.project.rooms.filter(function (r) { return r.points.length; }).length) + 1) + '"></label>' +
         '<label class="field"><span>Room type</span><select id="ab-type">' + types + '</select></label>' +
-        '<p class="hint">Everything here was measured from the pictures, not drawn by hand — treat it ' +
-        'as a first draft and drag anything that looks wrong. You will be asked for one tape ' +
-        'measurement next, which is what makes the dimensions real.</p>',
+        '<p class="hint" id="ab-next">' + escapeHtml(nextText(useDoors)) + '</p>',
         [{ label: 'Discard', ghost: true }, {
           label: 'Use this plan', primary: true, action: function () {
             room.name = document.getElementById('ab-name').value.slice(0, 40) || 'Scanned room';
@@ -514,6 +565,20 @@ RS.UI = (function () {
             setTimeout(function () { scaleModal(function () { offerJoin(room); }); }, 350);
           }
         }], true);
+
+      var tick = document.getElementById('ab-doors');
+      if (tick) tick.addEventListener('change', function () {
+        var name = document.getElementById('ab-name').value;
+        var type = document.getElementById('ab-type').value;
+        built = build(tick.checked);
+        room = built.room;
+        room.name = name;
+        room.type = type;
+        document.getElementById('ab-area').textContent =
+          G.formatArea(S.roomArea(room), Store.state.project.presentation.dimensionUnits);
+        document.getElementById('ab-ceiling').textContent = ceilingText(built.res);
+        document.getElementById('ab-next').textContent = nextText(tick.checked);
+      });
     }).catch(function (e) {
       closeModal();
       var extra = '';
@@ -615,10 +680,14 @@ RS.UI = (function () {
       return '<option value="' + i + '">Wall ' + (i + 1) + ' — currently ' +
         S.wallLength(room, i).toFixed(2) + ' m</option>';
     }).join('');
-    openModal('Set the scale', '' +
-      '<p>Measure <b>one</b> wall with a tape and type it in. Every corner scales by the same ' +
-      'factor, so this single number corrects the whole room — and tells us what your camera ' +
-      'height really was.</p>' +
+    var fromDoors = room.capture.scaleSource === 'doors';
+    openModal(fromDoors ? 'Check the scale (optional)' : 'Set the scale', '' +
+      (fromDoors
+        ? '<p>The room is already sized from its doors, which is usually within a few per cent. ' +
+          'If you have a tape handy, one measured wall makes it exact. Otherwise skip.</p>'
+        : '<p>Measure <b>one</b> wall with a tape and type it in. Every corner scales by the same ' +
+          'factor, so this single number corrects the whole room — and tells us what your camera ' +
+          'height really was.</p>') +
       '<label class="field"><span>Which wall did you measure?</span><select id="m-wall">' + opts + '</select></label>' +
       '<label class="field"><span>Measured length (m)</span>' +
       '<input type="number" id="m-len" step="0.01" min="0.2" placeholder="e.g. 3.62"></label>' +
@@ -918,8 +987,9 @@ RS.UI = (function () {
   }
   function captureLabel(room) {
     var m = { station: 'Camera scan', xr: 'AR capture', manual: 'Drawn', detected: 'Assisted' }[room.capture.method] || 'Drawn';
-    if (room.capture.method === 'station') {
-      m += room.capture.scaleCorrected ? ', scaled' : ', unscaled';
+    if (room.capture.method === 'station' || room.capture.method === 'detected') {
+      m += room.capture.scaleCorrected ? ', scaled'
+        : room.capture.scaleSource === 'doors' ? ', sized from doors' : ', unscaled';
     }
     return m;
   }

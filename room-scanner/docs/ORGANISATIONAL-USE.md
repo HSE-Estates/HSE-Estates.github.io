@@ -66,12 +66,15 @@ These are organisational tasks, not code, and none of them can be done from here
    protocol and the pass criteria. The claim printed on the PDF should not be
    relied on organisationally until it has been tested on real rooms and the
    results recorded.
-5. **Model weights licence.** The automatic plan uses HorizonNet weights trained
-   on the Zillow Indoor Dataset. The code is MIT, but the authors state the
-   weights carry the training dataset's terms, which are for research and
-   non-commercial use. Whether a public-sector service tool falls inside that
-   needs a decision before rollout. The manual paths — tapping corners live or
-   on recorded frames — use no model at all.
+5. **Model weights licence.** The automatic plan uses four HorizonNet
+   checkpoints, trained on ZInD, Matterport3D, Structured3D and
+   PanoContext/Stanford2D3D. The code is MIT, but the authors state the weights
+   carry the training datasets' terms, which are for research and non-commercial
+   use. Whether a public-sector service tool falls inside that needs a decision
+   before rollout. The same question applies to the segmentation model (NVIDIA
+   SegFormer, under NVIDIA's own non-commercial source licence). The door
+   detector (OWLv2) is Apache 2.0 and raises no such question. The manual
+   paths — tapping corners live or on recorded frames — use no model at all.
 6. **Hosting decision.** GitHub Pages is public. That is fine for the app itself
    — it contains no data — but an organisation may want it on its own domain
    with its own certificate.

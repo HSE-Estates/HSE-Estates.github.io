@@ -277,6 +277,37 @@ RS.Reconstruct = (function () {
     return room;
   }
 
+  /* Camera height is a pure scale factor: every distance in a layout result is
+     the height times something the model measured. Rescale the result BEFORE
+     it becomes a room, so openings — which arrive as bearings — are placed on
+     the rescaled walls rather than stretched with them. */
+  function scaleResult(res, factor) {
+    var out = {};
+    Object.keys(res).forEach(function (k) { out[k] = res[k]; });
+    out.points = (res.points || []).map(function (p) {
+      return Array.isArray(p) ? [p[0] * factor, p[1] * factor] : p;
+    });
+    out.objects = (res.objects || []).map(function (o) {
+      return Object.assign({}, o, { x: o.x * factor, y: o.y * factor });
+    });
+    if (typeof res.ceiling_height_m === 'number') out.ceiling_height_m = res.ceiling_height_m * factor;
+    if (typeof res.area_sqm === 'number') out.area_sqm = res.area_sqm * factor * factor;
+    return out;
+  }
+
+  /* The camera height the doors in the room imply, when the Space found any.
+     Returns null unless the number is one a person could hold a phone at. */
+  function doorScale(res) {
+    var sc = res && res.scale;
+    var h = sc && Number(sc.camera_height_m);
+    if (!(h > 0.9 && h < 2.1)) return null;
+    return {
+      cameraHeight: h,
+      agreed: !!sc.agreed,
+      doors: Array.isArray(sc.doors) ? sc.doors.length : 0
+    };
+  }
+
   function bearingVector(deg) {
     if (!isFinite(deg)) return null;
     var t = deg * Math.PI / 180;
@@ -289,6 +320,8 @@ RS.Reconstruct = (function () {
     runLayout: runLayout,
     runBest: runBest,
     toRoom: toRoom,
+    scaleResult: scaleResult,
+    doorScale: doorScale,
     chooseFrames: chooseFrames,
     MAX_FRAMES: MAX_FRAMES
   };

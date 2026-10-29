@@ -197,6 +197,7 @@ RS.Raycast = (function () {
     RS.Geom.scaleRoom(room, factor);
     room.capture.cameraHeight = round(room.capture.cameraHeight * factor, 3);
     room.capture.scaleCorrected = true;
+    room.capture.scaleSource = 'tape';
     return { factor: round(factor, 4), impliedHeight: room.capture.cameraHeight };
   }
 

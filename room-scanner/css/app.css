@@ -2,7 +2,9 @@
    Application layout
    --------------------------------------------------------------------------- */
 
-#app { display: flex; flex-direction: column; height: 100%; }
+/* clip, not hidden: the side panel parked off-screen and a crowded app bar
+   must not widen the page, or a phone zooms the whole app out to fit them. */
+#app { display: flex; flex-direction: column; height: 100%; overflow-x: clip; }
 
 /* App bar --------------------------------------------------------------- */
 .appbar {
@@ -51,6 +53,15 @@
 @media (max-width: 620px) {
   .appbar .mark.has-logo { height: 34px; }
   .appbar .mark.has-logo img { max-height: 28px; max-width: 84px; }
+}
+/* A phone has room for the logo and five buttons, not the name as well. If a
+   narrow phone still runs out, the bar swipes rather than hiding a button. */
+@media (max-width: 480px) {
+  .appbar { gap: 4px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; }
+  .appbar::-webkit-scrollbar { display: none; }
+  .appbar .brand { flex: none; margin-right: 4px; }
+  .appbar .brand > div:not(.mark) { display: none; }
+  .appbar .btn-sm { padding-left: 7px; padding-right: 7px; font-size: 12px; flex: none; }
 }
 .appbar .title { font-weight: 700; font-size: var(--fs-lg); letter-spacing: -.01em; }
 .appbar .subtitle {

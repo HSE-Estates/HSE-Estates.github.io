@@ -211,8 +211,12 @@ RS.Export = (function () {
         manual: 'Drawn by hand',
         detected: 'Assisted detection, user confirmed'
       }[(room.capture || {}).method] || 'Drawn by hand';
-      var corrected = list.every(function (r) {
-        return r.capture.method !== 'station' || r.capture.scaleCorrected;
+      /* Rooms drawn by hand or captured with AR depth carry real dimensions;
+         camera rooms only once a wall was tape-measured, or from the doors. */
+      function scanned(r) { return r.capture.method === 'station' || r.capture.method === 'detected'; }
+      var corrected = list.every(function (r) { return !scanned(r) || r.capture.scaleCorrected; });
+      var fromDoors = !corrected && list.every(function (r) {
+        return !scanned(r) || r.capture.scaleCorrected || r.capture.scaleSource === 'doors';
       });
 
       /* State the scale actually printed, using the same fit the writer uses. */
@@ -240,7 +244,9 @@ RS.Export = (function () {
         lines: [
           'Capture method: ' + method + (corrected
             ? ', scale corrected against a measured wall.'
-            : ', scale estimated from camera height and NOT corrected against a measurement.'),
+            : fromDoors
+              ? ', scale taken from standard door heights (about 2 m) and NOT checked against a tape measurement.'
+              : ', scale estimated from camera height and NOT corrected against a measurement.'),
           'Dimensions are internal, in metres, measured to the inner face of the walls.',
           'Indicative survey for space planning. Not a measured survey - verify critical dimensions on site before ordering or building.'
         ],

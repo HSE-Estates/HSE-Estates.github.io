@@ -1016,7 +1016,17 @@ HN_COMMIT = "43b7fdea131e306f781a57b5476dd37390040fa5"
 HN_FILES = ["model.py", "misc/__init__.py", "misc/post_proc.py", "misc/utils.py"]
 HN_DIR = "/tmp/horizonnet"
 HN_REPO = "sunset1995/HorizonNet"
-HN_WEIGHTS = "resnet50_rnn__zind.pth"
+# Four checkpoints of the same network, each trained on a different collection
+# of rooms: real furnished homes (ZInD, Matterport3D), a large synthetic set
+# (Structured3D) and a small hand-labelled one (PanoContext + Stanford2D3D).
+# Each makes different mistakes; voting per column keeps what they agree on.
+# ZInD comes first because it is the closest match and must load.
+HN_WEIGHTS = [
+    "resnet50_rnn__zind.pth",
+    "resnet50_rnn__mp3d.pth",
+    "resnet50_rnn__st3d.pth",
+    "resnet50_rnn__panos2d3d.pth",
+]
 
 _hn = None
 
@@ -1037,7 +1047,8 @@ def _fetch_horizonnet():
 
 
 def horizonnet():
-    """Load HorizonNet once, on the CPU; the GPU function moves it across."""
+    """Load every HorizonNet checkpoint once, on the CPU; the GPU function moves
+    them across. Returns ([(weights_name, net), ...], post_proc)."""
     global _hn
     if _hn is not None:
         return _hn
@@ -1051,18 +1062,25 @@ def horizonnet():
     # a faster cold start and one fewer thing that can fail.
     original = torchvision.models.resnet50
     torchvision.models.resnet50 = lambda *a, **k: original(weights=None)
+    nets = []
     try:
         from model import HorizonNet
-        path = hf_hub_download(HN_REPO, HN_WEIGHTS)
-        ckpt = torch.load(path, map_location="cpu", weights_only=False)
-        net = HorizonNet(**ckpt["kwargs"])
-        net.load_state_dict(ckpt["state_dict"])
-        net.eval()
+        for i, name in enumerate(HN_WEIGHTS):
+            try:
+                path = hf_hub_download(HN_REPO, name)
+                ckpt = torch.load(path, map_location="cpu", weights_only=False)
+                net = HorizonNet(**ckpt["kwargs"])
+                net.load_state_dict(ckpt["state_dict"])
+                net.eval()
+                nets.append((name, net))
+            except Exception:
+                if i == 0:
+                    raise                   # the primary model is not optional
     finally:
         torchvision.models.resnet50 = original
 
     import misc.post_proc as post_proc
-    _hn = (net, post_proc)
+    _hn = (nets, post_proc)
     return _hn
 
 
@@ -1078,17 +1096,16 @@ def _find_peaks(signal, r, min_v, n=None):
     return loc, signal[loc]
 
 
-def _hn_infer(net, post_proc, x, device, force_cuboid=False):
-    """HorizonNet's own inference(), reproduced with test-time augmentation.
+def _hn_raw(net, x, device):
+    """One checkpoint's answer, with test-time augmentation.
 
-    Flip plus three rotations: the model sees the room eight ways round and the
+    Flip plus three rotations: the model sees the room five ways round and the
     answers are averaged, which steadies the corner signal on a stitched
     panorama whose seams it was never trained on.
     """
     import torch
-    from shapely.geometry import Polygon
 
-    H, W = x.shape[2], x.shape[3]
+    W = x.shape[3]
     variants = [("", x)]
     variants.append(("flip", torch.flip(x, dims=[3])))
     for frac in (0.25, 0.5, 0.75):
@@ -1110,8 +1127,29 @@ def _hn_infer(net, post_proc, x, device, force_cuboid=False):
             b, c = np.roll(b, -s, axis=-1), np.roll(c, -s, axis=-1)
         undone_b.append(b)
         undone_c.append(c)
-    y_bon = np.mean(undone_b, 0)
-    y_cor = np.mean(undone_c, 0)[0]
+    return np.mean(undone_b, 0), np.mean(undone_c, 0)[0]
+
+
+def _hn_infer(nets, post_proc, x, device, force_cuboid=False):
+    """HorizonNet's own inference(), run across every checkpoint.
+
+    Boundaries are combined by per-column MEDIAN, so one model misreading a
+    stretch of wall is outvoted rather than averaged in; corner likelihoods are
+    averaged. How far the models disagree on the floor line is returned too —
+    it is the most honest confidence figure available.
+    """
+    from shapely.geometry import Polygon
+
+    H, W = x.shape[2], x.shape[3]
+    bons, cors = [], []
+    for _, net in nets:
+        b, c = _hn_raw(net, x, device)
+        bons.append(b)
+        cors.append(c)
+    y_bon = np.median(bons, 0)
+    y_cor = np.mean(cors, 0)
+    floor_rows = (np.array(bons)[:, 1] / np.pi + 0.5) * H
+    spread_px = float(np.median(floor_rows.max(0) - floor_rows.min(0))) if len(bons) > 1 else 0.0
 
     y_bon = (y_bon / np.pi + 0.5) * H - 0.5
     y_bon[0] = np.clip(y_bon[0], 1, H / 2 - 1)
@@ -1142,7 +1180,8 @@ def _hn_infer(net, post_proc, x, device, force_cuboid=False):
     return {
         "cor": cor, "z0": float(z0), "z1": float(z1), "W": W, "H": H,
         "strengths": [float(s) for s in strengths], "fell_back": fell_back,
-        "corner_signal": y_cor,
+        "corner_signal": y_cor, "boundary_rows": y_bon,
+        "models": [name for name, _ in nets], "spread_px": spread_px,
     }
 
 
@@ -1229,7 +1268,212 @@ def _pano_objects(masks, W, H, camera_height):
     return out
 
 
-@spaces.GPU(duration=90)
+# --------------------------------------------------------------------------
+# SCALE — how high was the phone?
+#
+# The layout is exact in shape, but its size is the camera height times a
+# ratio, and the camera height is a guess. Doors fix that. An internal door is
+# close to the same height in every Irish and UK home (leaf 1981 mm). Its top
+# edge and the floor line below it give two angles, and the ratio of their
+# tangents is the door's height in units of camera height. No distance needed.
+#
+# Doors are found by OWLv2, an open-vocabulary detector asked for "a door", on
+# ordinary photographs rendered from the panorama. SegFormer's ADE20K door
+# class was tried first and missed both doors in HorizonNet's own demo room.
+#
+# Metric monocular depth (Depth Anything V2 Metric Indoor) was tried as a
+# second ruler and rejected: on that same room its answer moved from 1.39 m to
+# 2.36 m with the virtual lens alone, and its ceiling-to-floor proportion
+# disagreed with HorizonNet's by half.
+# --------------------------------------------------------------------------
+DOOR_HEIGHT_M = 2.00     # 1981 mm leaf; a detector's box takes in a little of the head
+DOOR_DETECTOR_ID = "google/owlv2-base-patch16-ensemble"
+
+_door_det = None
+
+
+def door_detector():
+    global _door_det
+    if _door_det is None:
+        try:
+            from transformers import Owlv2ForObjectDetection, Owlv2Processor
+            _door_det = (Owlv2Processor.from_pretrained(DOOR_DETECTOR_ID),
+                         Owlv2ForObjectDetection.from_pretrained(DOOR_DETECTOR_ID).eval())
+        except Exception:
+            _door_det = False
+    return _door_det
+
+
+def _detect_doors(views, min_score):
+    """Door boxes for every view, in one batch on the GPU (about 14 s a view
+    on a CPU, which would spend the whole GPU allowance on waiting)."""
+    import torch
+    loaded = door_detector()
+    if not loaded:
+        return None
+    proc, model = loaded
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model = model.to(device)
+    per_view = []
+    # Two at a time: OWLv2 attends over 3,600 patches, and eight views in one
+    # batch need 5 GB for a single attention layer.
+    for i in range(0, len(views), 2):
+        chunk = views[i:i + 2]
+        inputs = proc(text=[["a door"]] * len(chunk), images=chunk, return_tensors="pt").to(device)
+        with torch.no_grad():
+            out = model(**inputs)
+        sizes = torch.tensor([[v.height, v.width] for v in chunk], device=device)
+        for r in proc.post_process_object_detection(out, threshold=min_score, target_sizes=sizes):
+            per_view.append([{
+                "score": float(s),
+                "box": dict(zip(("xmin", "ymin", "xmax", "ymax"), [float(v) for v in b])),
+            } for s, b in zip(r["scores"].tolist(), r["boxes"].tolist())])
+    return per_view
+
+
+def _view_rays(yaw, pitch, fov_deg, size, px=None, py=None):
+    """World ray for every pixel centre of a pinhole view — or, given px/py in
+    pixel-edge coordinates (0..size), for those points only. Scaled so the
+    forward component is 1. Axes: east, north, up — bearing clockwise from
+    north, matching the panorama."""
+    f = (size / 2.0) / math.tan(math.radians(fov_deg) / 2.0)
+    if px is None:
+        j, i = np.meshgrid(np.arange(size) + 0.5 - size / 2.0, np.arange(size) + 0.5 - size / 2.0)
+    else:
+        j, i = np.asarray(px, float) - size / 2.0, np.asarray(py, float) - size / 2.0
+    xn, yn = j / f, i / f
+    fwd = np.array([math.cos(pitch) * math.sin(yaw), math.cos(pitch) * math.cos(yaw), math.sin(pitch)])
+    right = np.array([math.cos(yaw), -math.sin(yaw), 0.0])
+    up = np.array([-math.sin(pitch) * math.sin(yaw), -math.sin(pitch) * math.cos(yaw), math.cos(pitch)])
+    return fwd + xn[..., None] * right - yn[..., None] * up
+
+
+def _rays_to_pano(rays, W, H):
+    """Fractional panorama column and row for each ray."""
+    x, y, z = rays[..., 0], rays[..., 1], rays[..., 2]
+    b = np.arctan2(x, y)
+    e = np.arctan2(z, np.hypot(x, y))
+    col = (b / (2 * math.pi) + 0.5) * W - 0.5
+    row = (0.5 - e / math.pi) * H - 0.5
+    return col, row
+
+
+def _sample(arr, col, row):
+    """Bilinear sample, wrapping across the panorama seam."""
+    W, H = arr.shape[1], arr.shape[0]
+    row = np.clip(row, 0, H - 1.001)
+    x0 = np.floor(col).astype(int)
+    y0 = np.floor(row).astype(int)
+    fx = (col - x0)[..., None]
+    fy = (row - y0)[..., None]
+    x0 %= W
+    x1 = (x0 + 1) % W
+    y1 = y0 + 1
+    a = arr if arr.ndim == 3 else arr[..., None]
+    out = (a[y0, x0] * (1 - fx) * (1 - fy) + a[y0, x1] * fx * (1 - fy) +
+           a[y1, x0] * (1 - fx) * fy + a[y1, x1] * fx * fy)
+    return out if arr.ndim == 3 else out[..., 0]
+
+
+def _door_reading(top_ray, bottom_ray, rows, W, H):
+    """Camera height implied by one door box, or None if the box is not a
+    whole standard door standing on the floor line."""
+    b = math.atan2(top_ray[0], top_ray[1])
+    e_top = math.atan2(top_ray[2], math.hypot(top_ray[0], top_ray[1]))
+    e_bot = math.atan2(bottom_ray[2], math.hypot(bottom_ray[0], bottom_ray[1]))
+    c = int(((b / (2 * math.pi) + 0.5) * W)) % W
+    ceil_row, floor_row = rows[0][c], rows[1][c]
+    top_row = (0.5 - e_top / math.pi) * H - 0.5
+    bot_row = (0.5 - e_bot / math.pi) * H - 0.5
+    e_floor = _elevation((floor_row + 0.5) / H)
+    if e_top <= 0 or e_floor > -0.05:
+        return None                     # top below eye level, or no floor in view
+    if top_row <= ceil_row + 3:
+        return None                     # runs to the ceiling: a wardrobe, not a door
+    if bot_row < floor_row - H * 0.04:
+        return None                     # stops short of the floor: a cupboard or window
+    h = DOOR_HEIGHT_M / (1.0 + math.tan(e_top) / math.tan(-e_floor))
+    return (b, h) if 0.9 < h < 2.1 else None
+
+
+def _door_heights(pano, rows, W, H, views=8, fov_deg=90.0, size=640, min_score=0.15):
+    """Every door in the room, each with the camera height it implies."""
+    arr = np.asarray(pano, dtype=np.float32)[..., :3]
+    yaws, images = [], []
+    for k in range(views):
+        yaw = 2 * math.pi * k / views
+        col, row = _rays_to_pano(_view_rays(yaw, 0.0, fov_deg, size), W, H)
+        yaws.append(yaw)
+        images.append(Image.fromarray(np.clip(_sample(arr, col, row), 0, 255).astype(np.uint8)))
+    detections = _detect_doors(images, min_score)
+    if not detections:
+        return []
+    found = []
+    for yaw, dets in zip(yaws, detections):
+        for d in dets:
+            box = d["box"]               # pixel-edge coordinates, 0..size
+            x0, y0, x1, y1 = box["xmin"], box["ymin"], box["xmax"], box["ymax"]
+            # A door cut off by the edge of this view is whole in the next one.
+            if y0 <= 2 or x0 <= 2 or x1 >= size - 2:
+                continue
+            if (y1 - y0) < 1.4 * (x1 - x0):
+                continue                # doors are tall; this is something else
+            # Seen at an angle, a door's head slopes, so the box top touches it
+            # at the jamb nearer the camera only. Read both jambs: at the other
+            # one the box top sits above the real head and under-reads, so the
+            # larger reading is the true one.
+            readings = []
+            for jx in (x0, x1):
+                ends = _view_rays(yaw, 0.0, fov_deg, size, px=[jx, jx], py=[y0, y1])
+                r = _door_reading(ends[0], ends[1], rows, W, H)
+                if r:
+                    readings.append(r)
+            if readings:
+                # Group by the door's middle, not the jamb that won, or one door
+                # seen from two views counts as two doors agreeing.
+                mid = _view_rays(yaw, 0.0, fov_deg, size, px=[(x0 + x1) / 2.0], py=[size / 2.0])[0]
+                h = max(t[1] for t in readings)
+                found.append((math.atan2(mid[0], mid[1]), h, float(d["score"])))
+    # Views overlap, so one door is usually seen twice. Group by bearing.
+    found.sort(key=lambda t: t[0])
+    groups = []
+    for b, h, s in found:
+        if groups and abs(math.degrees(b - groups[-1][-1][0])) < 10:
+            groups[-1].append((b, h, s))
+        else:
+            groups.append([(b, h, s)])
+    if len(groups) > 1 and abs(math.degrees(groups[0][0][0] + 2 * math.pi - groups[-1][-1][0])) < 10:
+        groups[0] = groups.pop() + groups[0]          # one door across the seam
+    out = []
+    for g in groups:
+        bs = np.array([t[0] for t in g])
+        out.append({
+            "bearing_deg": round(math.degrees(math.atan2(np.sin(bs).mean(), np.cos(bs).mean())) % 360, 1),
+            "camera_height_m": round(float(np.median([t[1] for t in g])), 3),
+            "score": round(max(t[2] for t in g), 3),
+        })
+    return out
+
+
+def _scale_estimate(pano, rows, W, H):
+    """The camera height the doors imply, and whether they agree on it."""
+    doors = _door_heights(pano, rows, W, H)
+    if not doors:
+        return None
+    hs = [d["camera_height_m"] for d in doors]
+    value = float(np.median(hs))
+    # One door could be a tall cupboard. Two that agree are hard to argue with —
+    # if they are really two: the leaves of a French door sit side by side and
+    # share one frame, so the readings that agree must be 30° or more apart.
+    close = [d for d in doors if abs(d["camera_height_m"] - value) / value < 0.03]
+    apart = any(abs((a["bearing_deg"] - b["bearing_deg"] + 180) % 360 - 180) >= 30
+                for a in close for b in close)
+    agreed = len(close) >= 2 and apart
+    return {"camera_height_m": round(value, 3), "agreed": bool(agreed),
+            "source": "doors", "doors": doors}
+
+
+@spaces.GPU(duration=120)
 def layout(pano_data_url, camera_height=1.45, force_cuboid=False):
     """A 360° panorama from one standing point -> a finished room."""
     import torch
@@ -1243,17 +1487,17 @@ def layout(pano_data_url, camera_height=1.45, force_cuboid=False):
     camera_height = float(camera_height or 1.45)
 
     try:
-        net, post_proc = horizonnet()
+        nets, post_proc = horizonnet()
     except Exception as exc:
         return {"ok": False, "error": "The layout model could not be loaded: %s" % exc}
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    net = net.to(device)
+    nets = [(name, net.to(device)) for name, net in nets]
     arr = np.asarray(img, dtype=np.float32)[..., :3].transpose(2, 0, 1) / 255.0
     x = torch.from_numpy(arr[None].copy())
 
     with torch.no_grad():
-        res = _hn_infer(net, post_proc, x, device, force_cuboid=bool(force_cuboid))
+        res = _hn_infer(nets, post_proc, x, device, force_cuboid=bool(force_cuboid))
 
     cor, z0, z1 = res["cor"], res["z0"], res["z1"]
     W, H = res["W"], res["H"]
@@ -1290,7 +1534,7 @@ def layout(pano_data_url, camera_height=1.45, force_cuboid=False):
     area = abs(area) / 2.0
 
     # Doors, windows and furniture from the same panorama.
-    openings, objects = [], []
+    openings, objects, masks = [], [], None
     try:
         masks = masks_by_label(segmenter()(img))
         openings = (_pano_openings(masks, W, DOOR_LABELS, "door") +
@@ -1299,8 +1543,24 @@ def layout(pano_data_url, camera_height=1.45, force_cuboid=False):
     except Exception:
         pass                                # the outline stands on its own
 
+    scale = None
+    try:
+        scale = _scale_estimate(img, res["boundary_rows"], W, H)
+    except Exception:
+        pass
+    if scale and ceiling_height:
+        # A suggestion that puts the ceiling somewhere no room has one is wrong.
+        implied = ceiling_height * scale["camera_height_m"] / camera_height
+        scale["ceiling_height_m"] = round(implied, 2)
+        if not 2.1 <= implied <= 4.2:
+            scale["agreed"] = False
+
     strengths = res["strengths"]
     corner_conf = float(np.mean(strengths)) if strengths else 0.0
+    # Models that agree to within a few pixels on the floor line earn trust;
+    # wide disagreement means the room was hard to read, whatever the corners say.
+    spread = res["spread_px"]
+    agreement = 1.0 if len(res["models"]) < 2 else max(0.0, min(1.0, 1.0 - (spread - 2.0) / 14.0))
     return {
         "ok": True,
         "method": "horizonnet",
@@ -1309,17 +1569,22 @@ def layout(pano_data_url, camera_height=1.45, force_cuboid=False):
         "objects": objects[:20],
         "area_sqm": round(area, 2),
         "ceiling_height_m": round(ceiling_height, 2) if ceiling_height else None,
-        "confidence": round(min(0.85, 0.35 + corner_conf * 0.5), 3),
+        "confidence": round(min(0.85, (0.35 + corner_conf * 0.5) * (0.6 + 0.4 * agreement)), 3),
         "coverage": 1.0,
+        "scale": scale,
         "diagnostics": {
             "corners": len(points),
             "corner_strengths": [round(s, 3) for s in strengths],
             "fell_back_to_box": res["fell_back"],
             "z0": round(z0, 2), "z1": round(z1, 2),
-            "weights": HN_WEIGHTS, "code_commit": HN_COMMIT[:12],
+            "models": res["models"],
+            "model_spread_px": round(spread, 2),
+            "model_agreement": round(agreement, 3),
+            "code_commit": HN_COMMIT[:12],
         },
-        "note": "Layout by HorizonNet on a panorama stitched from the recorded camera angles. "
-                "Scale follows the camera height supplied; correct it against one measured wall.",
+        "note": "Layout by %d HorizonNet models voting on a panorama stitched from the "
+                "recorded camera angles. Scale follows the camera height supplied unless "
+                "the client applies the suggested one." % len(res["models"]),
     }
 
 
@@ -1364,5 +1629,17 @@ with gr.Blocks(title="Room Scanner — reconstruction") as demo:
             detect, inputs=[img_in, fov2], outputs=det_out, api_name="detect",
         )
 
+def _preload():
+    """Download and load every model at start-up rather than in the first
+    request: on ZeroGPU that request's GPU allowance would otherwise be spent
+    downloading about 2 GB of weights."""
+    for load in (horizonnet, segmenter, door_detector):
+        try:
+            load()
+        except Exception as exc:                      # pragma: no cover
+            print("Preload of %s failed: %s" % (load.__name__, exc))
+
+
 if __name__ == "__main__":
+    _preload()
     demo.queue(max_size=4).launch()

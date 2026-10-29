@@ -50,6 +50,41 @@ the wall, where the floor meets the wall, and how likely that column is to be a
 corner. It works the corners out from the **ceiling** line, which is why a sofa
 against a wall does not pull the wall in.
 
+### Four models vote
+
+The authors publish four checkpoints of the same network, each trained on a
+different set of rooms: ZInD and Matterport3D (real furnished homes),
+Structured3D (synthetic, very large) and PanoContext + Stanford2D3D (small,
+hand-labelled). All four run, each five ways round (flip and three rotations).
+Wall lines are combined by **per-column median**, so one model misreading a
+stretch of wall is outvoted rather than averaged in. How far they disagree on
+the floor line comes back as `diagnostics.model_agreement` and lowers the
+confidence when they do.
+
+### Scale from the doors
+
+The shape of the room is exact; its size is the camera height times a ratio,
+and the camera height is a guess. An internal door is close to the same height
+in every Irish and UK home (leaf 1981 mm). Its top edge and the floor line under
+it give two angles whose tangents give the door's height in units of camera
+height. No distance needed.
+
+Doors are found by **OWLv2** (`google/owlv2-base-patch16-ensemble`, Apache 2.0),
+an open-vocabulary detector asked for "a door", on eight ordinary photographs
+rendered from the panorama. The result is `scale`:
+`{camera_height_m, agreed, doors: [{bearing_deg, camera_height_m, score}]}`.
+`agreed` needs two doors at least 30° apart within 3% of each other, and a
+ceiling that comes out between 2.1 and 4.2 m. The app applies the scale itself
+only when `agreed`; one door is offered as a tick-box.
+
+Tried and rejected:
+
+- **SegFormer's ADE20K "door" class** missed both doors in HorizonNet's own
+  demo room (one read as wall, the balcony doors as window).
+- **Depth Anything V2 Metric Indoor** as a second ruler. On the same room its
+  camera height moved from 1.39 m to 2.36 m with the virtual lens alone, and its
+  ceiling-to-floor proportion disagreed with HorizonNet's by half.
+
 ### Verified so far
 
 | Check | Result |
@@ -60,9 +95,15 @@ against a wall does not pull the wall in.
 | Full app pipeline, 48 frames, wobbly hand, wrong lens, compass drift | 2.2 s, 64 KB upload, 7–9 grey levels off in the bands the model reads |
 | Corner → metres conversion, fed HorizonNet's own demo answer | 8 corners, every wall at 0/90/180/270°, 27.2 m², 3.08 m ceiling |
 | Doors and windows across the panorama seam | come back whole |
+| Door ruler, ray-traced room, camera 1.52 m, door seen at an angle | 1.522 m |
+| Door ruler, real demo room (OWLv2 + HorizonNet's demo answer) | 4 readings, 1.22–1.25 m, all within 2%; implied ceiling 2.36–2.40 m |
 
-**Not yet verified: HorizonNet itself reading a stitched panorama.** That has to
-run on the Space. The first real sweep is that test.
+The demo room has no tape-measured truth, so the last line shows the readings
+agree and are plausible, not that they are right.
+
+**Not yet verified: HorizonNet itself reading a stitched panorama**, the
+four-model vote included. That has to run on the Space. The first real sweep is
+that test.
 
 ### Code and weights
 
@@ -71,19 +112,20 @@ The four HorizonNet files the endpoint needs (`model.py`, `misc/post_proc.py`,
 repository **pinned to commit `43b7fdea`**, so the model the app was built
 against is the model it runs. Code licence: MIT.
 
-Weights are `resnet50_rnn__zind.pth` from the authors' own Hugging Face
-repository, `sunset1995/HorizonNet` — trained on the Zillow Indoor Dataset,
-20,077 panoramas of real furnished homes.
+Weights are the four `resnet50_rnn__*.pth` files in the authors' own Hugging
+Face repository, `sunset1995/HorizonNet`, listed in `HN_WEIGHTS`. ZInD is first
+and must load; any of the other three that fails is skipped.
 
 **Licence point to settle before organisational use:** the authors state that by
 downloading the weights you accept the terms of the dataset they were trained
-on. The Zillow Indoor Dataset, and Structured3D behind the alternative weights,
-are released for research and non-commercial use. Whether an HSE service tool
-falls inside that is a question for whoever signs the tool off, not one the code
-can answer. Swapping weights is one constant, `HN_WEIGHTS`, in `app.py`.
+on. ZInD, Matterport3D, Structured3D and Stanford2D3D are all released for
+research and non-commercial use. Personal use is inside that. Whether an HSE
+service tool is, is a question for whoever signs the tool off, not one the code
+can answer. Trimming `HN_WEIGHTS` changes which ones run.
 
-The first call after a cold start downloads the weights (135 MB) and the
-segmentation model, so expect a minute. Later calls take a few seconds.
+Every model is downloaded and loaded when the Space starts (`_preload`), not in
+the first request — about 2 GB, so a fresh build takes a few minutes longer
+before it shows Running. After that a sweep takes a few seconds.
 
 ## The reconstruct endpoint — the fallback
 
