@@ -317,6 +317,7 @@ RS.Reconstruct = (function () {
 
   return {
     run: run,
+    callSpace: callSpace,
     runLayout: runLayout,
     runBest: runBest,
     toRoom: toRoom,

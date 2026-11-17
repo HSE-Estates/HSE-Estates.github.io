@@ -30,7 +30,9 @@
     <button class="btn btn-sm" id="btn-export">Export</button>
     <button class="btn btn-sm" id="btn-settings" aria-label="Settings">Settings</button>
     <button class="btn btn-sm" id="btn-inspector" aria-label="Show panel">Panel</button>
+    <button class="btn btn-sm" id="btn-video">From a video</button>
     <button class="btn btn-accent btn-sm" id="btn-scan">Start scan</button>
+    <input type="file" id="video-file" accept="video/*" hidden>
   </header>
 
   <!-- ------------------------------------------------------------------ -->
@@ -147,6 +149,7 @@
 <script src="js/capture/sweep.js"></script>
 <script src="js/capture/panorama.js"></script>
 <script src="js/capture/reconstruct.js"></script>
+<script src="js/capture/video.js"></script>
 <!-- Layer B: presentation -------------------------------------------------- -->
 <script src="js/render/symbols.js"></script>
 <script src="js/render/plan.js"></script>

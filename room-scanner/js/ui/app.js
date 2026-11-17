@@ -141,6 +141,12 @@ RS.UI = (function () {
   function bindAppbar() {
     document.getElementById('btn-projects').onclick = function () { show('projects'); };
     document.getElementById('btn-scan').onclick = startScan;
+    document.getElementById('btn-video').onclick = videoModal;
+    document.getElementById('video-file').onchange = function (e) {
+      var file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (file) videoBuild(file);
+    };
     document.getElementById('btn-export').onclick = exportModal;
     document.getElementById('btn-settings').onclick = settingsModal;
     document.getElementById('btn-inspector').onclick = function () {
@@ -423,22 +429,25 @@ RS.UI = (function () {
         : 'You will be asked for one tape measurement next, which is what makes the dimensions real.');
   }
 
-  function autoBuildFlow() {
+  function autoBuildFlow(producer) {
+    var fromVideo = !!producer;
     var progress = 'Starting…';
     openModal('Building the plan', '' +
       '<p id="ab-status">' + escapeHtml(progress) + '</p>' +
       '<div class="level-bar" style="background:var(--surface-3)">' +
         '<i style="width:100%;background:var(--hse-teal-500);animation:none"></i></div>' +
-      '<p class="hint" style="margin-top:12px">The segmentation model is finding the floor in each ' +
-      'frame and measuring where it meets the walls. A cold Space can take a minute to wake before ' +
-      'it starts.</p>', []);
+      '<p class="hint" style="margin-top:12px">' + (fromVideo
+        ? 'The frames are matched to each other to work out where the camera was pointing, ' +
+          'stitched into a 360° view, and the layout models read the room from that. '
+        : 'The segmentation model is finding the floor in each frame and measuring where it meets ' +
+          'the walls. ') + 'A cold Space can take a minute to wake before it starts.</p>', []);
 
     function say(msg) {
       var node = document.getElementById('ab-status');
       if (node) node.textContent = msg;
     }
 
-    RS.Scan.autoBuild(say).then(function (out) {
+    (producer || RS.Scan.autoBuild)(say).then(function (out) {
       var raw = out.result;
       var rep = raw.report || {};
       var R = RS.Reconstruct;
@@ -455,7 +464,7 @@ RS.UI = (function () {
         var res = withDoors ? R.scaleResult(raw, h / out.options.cameraHeight) : raw;
         var opts = Object.assign({}, out.options, { cameraHeight: h });
         var r = R.toRoom(res, 'Scanned room', 'other', opts);
-        RS.Scan.mergeTapped(r);
+        if (!fromVideo) RS.Scan.mergeTapped(r);
         /* Carry what was learned about the phone and the room into the model. */
         if (rep.fovDeg) r.capture.fovDeg = rep.fovDeg;
         if (res.ceiling_height_m && res.ceiling_height_m > 1.8 && res.ceiling_height_m < 6) {
@@ -501,6 +510,9 @@ RS.UI = (function () {
         }
       }
       if (rep.fovDeg) facts.push('lens ' + Math.round(rep.fovDeg) + '°' + (rep.fovSolved ? ' (worked out from the pictures)' : ''));
+      if (rep.source === 'video' && rep.turnedDeg) {
+        facts.push('the video turned ' + rep.turnedDeg + '°' + (rep.loopClosed ? ' and joined up' : ''));
+      }
       if (rep.headingCorrectionDeg) facts.push('compass straightened by up to ' + rep.headingCorrectionDeg + '°');
       if (diag.fell_back_to_box) facts.push('outline simplified to a box');
 
@@ -545,7 +557,7 @@ RS.UI = (function () {
           label: 'Use this plan', primary: true, action: function () {
             room.name = document.getElementById('ab-name').value.slice(0, 40) || 'Scanned room';
             room.type = document.getElementById('ab-type').value;
-            RS.Scan.stop();
+            if (!fromVideo) RS.Scan.stop();
             Store.do('Add reconstructed room', function (p) {
               p.rooms = p.rooms.filter(function (r) { return r.points.length >= 3; });
               var right = -Infinity;
@@ -595,11 +607,47 @@ RS.UI = (function () {
         : '';
       openModal('It could not build the plan', '' +
         '<div class="notice error">' + escapeHtml(e.message) + '</div>' + extra + seen +
-        '<p class="hint" style="margin-top:12px">Most often this is the camera being held too high, ' +
-        'so the bottom of the walls never appears. Point it down a little and sweep again. You can ' +
-        'always fall back to tapping the corners.</p>',
+        (fromVideo
+          ? '<p class="hint" style="margin-top:12px">Film again standing in one spot: phone upright, ' +
+            'tilted down a little so the bottom of every wall is in shot, turning slowly once all ' +
+            'the way round (20–40 seconds). Turn the phone about itself rather than swinging it at ' +
+            'arm’s length.</p>'
+          : '<p class="hint" style="margin-top:12px">Most often this is the camera being held too high, ' +
+            'so the bottom of the walls never appears. Point it down a little and sweep again. You can ' +
+            'always fall back to tapping the corners.</p>'),
         [{ label: 'Close', primary: true }]);
     });
+  }
+
+  /* A room from an ordinary video file: no camera permission, no motion
+     sensor, so it works from the gallery, from a desktop, from anyone's phone. */
+  function videoModal() {
+    var h = Number(Store.getSettings().cameraHeight) || 1.45;
+    openModal('Plan from a video', '' +
+      '<p>Film the room with the ordinary camera app, then pick the video here.</p>' +
+      '<ol style="margin:8px 0 12px 18px;line-height:1.5">' +
+        '<li>Stand near the middle of the room.</li>' +
+        '<li>Hold the phone <b>upright</b>, at chest height, tilted down a little so the bottom of ' +
+          'every wall is in shot. The 0.5× wide lens is best if you have it.</li>' +
+        '<li>Turn slowly <b>once all the way round</b>, a little past where you started — about ' +
+          '20 to 40 seconds. Turn the phone about itself; don’t swing it at arm’s length.</li>' +
+      '</ol>' +
+      '<label class="field"><span>Phone height above the floor (m)</span>' +
+      '<input type="number" id="v-height" step="0.01" min="0.6" max="2.4" value="' + h.toFixed(2) + '"></label>' +
+      '<p class="hint">Doors in the shot, or one tape measurement afterwards, correct the size.</p>',
+      [{ label: 'Cancel', ghost: true }, {
+        label: 'Choose video', primary: true, action: function () {
+          var v = Number(document.getElementById('v-height').value);
+          if (v >= 0.6 && v <= 2.4) Store.saveSettings({ cameraHeight: v });
+          document.getElementById('video-file').click();
+        }
+      }]);
+  }
+
+  function videoBuild(file) {
+    if (!Store.state.project) Store.createProject('Survey ' + new Date().toLocaleDateString('en-IE'));
+    var h = Number(Store.getSettings().cameraHeight) || 1.45;
+    autoBuildFlow(function (say) { return RS.VideoScan.build(file, h, say); });
   }
 
   function finishScan() {

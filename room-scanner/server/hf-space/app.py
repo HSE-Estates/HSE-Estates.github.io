@@ -1588,6 +1588,44 @@ def layout(pano_data_url, camera_height=1.45, force_cuboid=False):
     }
 
 
+def video_pano(frames_json):
+    """Frames from an ordinary video (no sensor data) -> a 360 panorama.
+
+    CPU only: the camera angles and lens come from matching the frames to each
+    other (video_pano.py). The panorama then goes to `layout` like any other."""
+    import video_pano as vp
+
+    try:
+        items = json.loads(frames_json or "[]")
+    except Exception as exc:
+        return {"ok": False, "error": "The frames could not be read: %s" % exc}
+    if not isinstance(items, list):
+        return {"ok": False, "error": "Expected a list of frames."}
+    frames = []
+    for it in items[:120]:
+        url = it.get("image") if isinstance(it, dict) else it
+        try:
+            frames.append(np.asarray(decode(url).convert("RGB")))
+        except Exception:
+            continue
+    if len(frames) < 6:
+        return {"ok": False, "error": "Fewer than six frames could be read from the video."}
+    sizes = {f.shape[:2] for f in frames}
+    if len(sizes) > 1:
+        frames = [f for f in frames if f.shape[:2] == frames[0].shape[:2]]
+
+    try:
+        res = vp.stitch_video_frames(frames)
+    except Exception as exc:
+        return {"ok": False, "error": "Stitching failed: %s" % exc}
+    img = res.pop("image", None)
+    if img is not None:
+        buf = io.BytesIO()
+        Image.fromarray(img).save(buf, format="JPEG", quality=88)
+        res["panorama"] = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+    return res
+
+
 with gr.Blocks(title="Room Scanner — reconstruction") as demo:
     gr.Markdown(
         "## Room Scanner\n"
@@ -1606,6 +1644,15 @@ with gr.Blocks(title="Room Scanner — reconstruction") as demo:
         gr.Button("Build layout", variant="primary").click(
             layout, inputs=[pano_in, hl_in, cub_in],
             outputs=layout_out, api_name="layout",
+        )
+    with gr.Tab("Video"):
+        vframes_in = gr.Textbox(
+            label='Frames JSON from a video, in time order — ["data:image/jpeg;base64,...", ...]',
+            lines=4,
+        )
+        vpano_out = gr.JSON(label="Panorama")
+        gr.Button("Stitch", variant="primary").click(
+            video_pano, inputs=[vframes_in], outputs=vpano_out, api_name="video_pano",
         )
     with gr.Tab("Reconstruct"):
         frames_in = gr.Textbox(

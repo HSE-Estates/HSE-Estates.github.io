@@ -10,3 +10,4 @@ scikit-learn==1.5.2
 shapely==2.0.6
 huggingface_hub==0.26.2
 setuptools==75.6.0
+opencv-python-headless==4.10.0.84
