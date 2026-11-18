@@ -1044,6 +1044,38 @@ def _fetch_horizonnet():
         urllib.request.urlretrieve(url, dest)
     if HN_DIR not in sys.path:
         sys.path.insert(0, HN_DIR)
+    _ensure_distutils()
+
+
+def _ensure_distutils():
+    """HorizonNet's model.py imports distutils, which Python 3.12 removed. All
+    it does with it is compare two version strings, so if setuptools has not
+    put its own copy back, a stand-in built on `packaging` is enough."""
+    import sys
+    try:
+        import distutils.version                      # noqa: F401
+        return
+    except Exception:
+        pass
+    import types
+    from packaging.version import Version
+    pkg = types.ModuleType("distutils")
+    ver = types.ModuleType("distutils.version")
+    ver.LooseVersion = Version
+    pkg.version = ver
+    sys.modules["distutils"] = pkg
+    sys.modules["distutils.version"] = ver
+
+
+def _load_checkpoint(path):
+    """Read a HorizonNet checkpoint. Tensors-only loading first: it cannot run
+    code hidden in the file. Fall back to the full loader only if the file
+    holds something the safe one refuses."""
+    import torch
+    try:
+        return torch.load(path, map_location="cpu", weights_only=True)
+    except Exception:
+        return torch.load(path, map_location="cpu", weights_only=False)
 
 
 def horizonnet():
@@ -1068,7 +1100,7 @@ def horizonnet():
         for i, name in enumerate(HN_WEIGHTS):
             try:
                 path = hf_hub_download(HN_REPO, name)
-                ckpt = torch.load(path, map_location="cpu", weights_only=False)
+                ckpt = _load_checkpoint(path)
                 net = HorizonNet(**ckpt["kwargs"])
                 net.load_state_dict(ckpt["state_dict"])
                 net.eval()
@@ -1315,6 +1347,11 @@ def _detect_doors(views, min_score):
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model = model.to(device)
     per_view = []
+    # Transformers 5 renamed the box post-processing; older releases only have
+    # the old name. Same arguments, same scores and boxes either way.
+    post = getattr(proc, "post_process_grounded_object_detection", None)
+    if post is None:
+        post = proc.post_process_object_detection
     # Two at a time: OWLv2 attends over 3,600 patches, and eight views in one
     # batch need 5 GB for a single attention layer.
     for i in range(0, len(views), 2):
@@ -1323,7 +1360,7 @@ def _detect_doors(views, min_score):
         with torch.no_grad():
             out = model(**inputs)
         sizes = torch.tensor([[v.height, v.width] for v in chunk], device=device)
-        for r in proc.post_process_object_detection(out, threshold=min_score, target_sizes=sizes):
+        for r in post(out, threshold=min_score, target_sizes=sizes):
             per_view.append([{
                 "score": float(s),
                 "box": dict(zip(("xmin", "ymin", "xmax", "ymax"), [float(v) for v in b])),
