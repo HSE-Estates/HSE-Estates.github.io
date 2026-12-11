@@ -1461,7 +1461,7 @@ function renderSteps(){
 function drawRoute(){
   routeLayer.clearLayers(); markLayer.clearLayers();
   if (TO && !ROUTE){ addPin(TO, 'to'); }
-  if (!ROUTE){ if (FROM && FROM.pt && FROM.l === curLevel) L.marker(ll(FROM.x, FROM.y), {icon:L.divIcon({className:'', html:'<div class="youare"></div>', iconSize:[0,0]}), interactive:false}).addTo(markLayer); return; }
+  if (!ROUTE){ if (FROM && !FROM.core && !FROM.gps && FROM.l === curLevel) L.marker(ll(FROM.x, FROM.y), {icon:L.divIcon({className:'', html:'<div class="youare"></div>', iconSize:[0,0]}), interactive:false}).addTo(markLayer); return; }
   for (const g of ROUTE.geom){
     if (g.l !== curLevel) continue;
     const pts = g.P.map(p=>ll(p[0],p[1]));
@@ -2074,16 +2074,33 @@ map.on('click', e => {
   const target = near || (inside ? pointPlace(curLevel, x, y, 'Point on ' + LEVEL_NAMES[curLevel]) : null);
   const html = `<div class="pp"><h3>${esc(near ? near.n : (inside ? 'Point on the map' : 'Outside the building'))}</h3><div class="m">${LEVEL_NAMES[curLevel]}${near?' · '+(CAT[near.c]||CAT.room).name:''}</div>
     <div class="c">${lat.toFixed(6)}, ${lon.toFixed(6)} · plan ${x.toFixed(1)}, ${y.toFixed(1)} m</div>
-    ${target?'<div class="b"><button class="fr" id="ppFrom">Start here</button><button class="go" id="ppTo">Directions</button></div>':''}</div>`;
-  const pop = L.popup({closeButton:false, offset:[0,-4]}).setLatLng(e.latlng).setContent(html).openOn(map);
-  if (target){
-    setTimeout(()=>{
-      const a = document.getElementById('ppTo'), b = document.getElementById('ppFrom');
-      if (a) a.onclick = () => { map.closePopup(); active='to'; choose(target); };
-      if (b) b.onclick = () => { map.closePopup(); FROM = target; $('#fromInput').value = target.n; $('#search').classList.add('route'); if (TO) computeRoute(); else { toast('Start set. Now search for a destination.'); $('#toInput').focus(); } };
-    }, 0);
-  }
+    ${target?'<div class="b"><button class="fr">Start here</button><button class="go">Directions</button></div>':''}</div>`;
+  // the buttons are wired on this popup's own element. (Looking them up by id found the old popup's buttons
+  // while it was still fading out, so a second tap on the map gave a popup whose buttons did nothing.)
+  const box = document.createElement('div'); box.innerHTML = html;
+  if (isPhone() && sheetState === 'open' && $('#panel').classList.contains('on')) setSheet('peek');   // a tap on the map with the steps list up: drop the list so there is room for the popup
+  const a = box.querySelector('.go'), b = box.querySelector('.fr');
+  if (a) a.onclick = () => { map.closePopup(); active='to'; choose(target); };
+  if (b) b.onclick = () => { map.closePopup(); FROM = target; $('#fromInput').value = target.n; $('#search').classList.add('route');
+    if (TO) computeRoute(); else { if (target.l !== curLevel) setLevel(target.l); else drawRoute(); toast('Start set. Now search for where you want to go.'); $('#toInput').focus(); } };
+  L.popup(Object.assign({closeButton:false, offset:[0,-4]}, popupPads(map.latLngToContainerPoint(e.latlng).y))).setLatLng(e.latlng).setContent(box).openOn(map);
 });
+/* keep the popup clear of the search bar, level buttons, zoom buttons and route sheet: the map slides so the
+   whole popup sits in open map. Underneath one of those, a tap on Directions hit the control on top instead. */
+function popupPads(py){
+  const W = innerWidth, H = innerHeight, tl = [10, 10], br = [10, 10], phone = isPhone();
+  const rect = sel => { const el = document.querySelector(sel); if (!el) return null; const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') return null; const r = el.getBoundingClientRect(); return r.width && r.height ? r : null; };
+  for (const sel of ['#top', '#levels', '#ctrl', '#panel.on', '#legendBtn', '#lvlbanner']){
+    const r = rect(sel); if (!r) continue;
+    if (phone && sel === '#panel.on'){ const sh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sheet')); br[1] = Math.max(br[1], (sh || H - r.top) + 8); continue; }   // the sheet may be mid-slide: use the height it is heading for
+    const bar = r.width > W*0.6 || (phone && (sel === '#legendBtn' || sel === '#lvlbanner' || (sel === '#levels' && r.width > r.height)));
+    if (bar){ if (r.top + r.height/2 < H/2) tl[1] = Math.max(tl[1], r.bottom + 8); else br[1] = Math.max(br[1], H - r.top + 8); }
+    else if (phone || (r.bottom > py - 200 && r.top < py + 20)){ if (r.left + r.width/2 > W/2) br[0] = Math.max(br[0], W - r.left + 8); else tl[0] = Math.max(tl[0], r.right + 8); }
+  }
+  if (W - tl[0] - br[0] < 262) br[0] = 10;      // never ask for more room than the screen has
+  if (H - tl[1] - br[1] < 180) br[1] = 10;
+  return {autoPanPaddingTopLeft: tl, autoPanPaddingBottomRight: br};
+}
 
 /* ---------- misc controls ---------- */
 $('#zin').onclick = () => map.zoomIn(); $('#zout').onclick = () => map.zoomOut();
