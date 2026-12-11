@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="author" content="Dave Maher">
+<meta name="theme-color" content="#0b6e8a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CUH Wayfinder">
 <title>CUH Wayfinder</title>
 <style>/* Leaflet 1.9.4, BSD-2-Clause, bundled so the app needs no CDN */
 /* required styles */
@@ -679,10 +683,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
   --r:14px;
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+html,body{margin:0;height:100%;overscroll-behavior:none;font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
 #map{position:fixed;inset:0;background:#e9edf1}
 .leaflet-container{background:#e9edf1;font-family:inherit}
-button{font-family:inherit}
+button{font-family:inherit;touch-action:manipulation}
 /* top search */
 #top{position:fixed;left:12px;right:12px;top:12px;z-index:1000;max-width:440px;pointer-events:none}
 #top>*{pointer-events:auto}
@@ -721,7 +725,7 @@ button{font-family:inherit}
 .res .lv{margin-left:auto;font-size:12px;font-weight:600;color:var(--ink2);background:#eef2f6;border-radius:8px;padding:3px 8px;flex:none}
 .reshead{font-size:11.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--ink3);padding:10px 14px 4px}
 /* level switcher */
-#levels{position:fixed;right:12px;top:50%;transform:translateY(-50%);z-index:1000;background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:6px;display:flex;flex-direction:column;gap:4px}
+#levels{position:fixed;right:12px;top:calc(50% - 44px);transform:translateY(-50%);z-index:1000;background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:6px;display:flex;flex-direction:column;gap:4px}
 #levels .lvl-title{font-size:10px;font-weight:700;letter-spacing:.8px;color:var(--ink3);text-align:center;padding:2px 0 4px}
 .lvl{position:relative;width:44px;height:40px;border:0;border-radius:11px;background:transparent;font-size:16px;font-weight:650;color:var(--ink2);cursor:pointer}
 .lvl:hover{background:#eef2f6}
@@ -732,6 +736,8 @@ button{font-family:inherit}
 #ctrl{position:fixed;right:12px;bottom:24px;z-index:1000;display:flex;flex-direction:column;gap:8px}
 .fab{width:44px;height:44px;border-radius:12px;border:0;background:var(--card);box-shadow:var(--shadow);display:grid;place-items:center;cursor:pointer;color:var(--ink)}
 .fab:hover{background:#f6f9fc}
+.fab.on{color:var(--route)}
+.fab.track{background:var(--route);color:#fff}
 #compass svg{transition:transform .3s}
 /* level banner */
 #lvlbanner{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;z-index:999;background:rgba(29,39,51,.88);color:#fff;border-radius:999px;padding:8px 16px;font-size:14px;font-weight:600;box-shadow:var(--shadow);pointer-events:none;transition:opacity .3s}
@@ -751,23 +757,9 @@ button{font-family:inherit}
   body.routing #top{left:424px}
   body.routing #legendBtn,body.routing #legend{left:424px}
 }
-@media (max-width:899px){
-  #panel{left:0;right:0;bottom:0;max-height:58vh;border-radius:20px 20px 0 0}
-  body.routing #top .brand{display:none}
-  body.routing #chips{display:none}
-  body.routing #ctrl{bottom:calc(58vh + 12px)}
-  body.routing #legendBtn{display:none}
-  body.routing #lvlbanner{display:none}
-  body.routing #levels{top:118px;transform:none;flex-direction:row;padding:4px;border-radius:14px}
-  body.routing #levels .lvl-title{display:none}
-  body.routing #levels .lvl{width:36px;height:34px;font-size:15px}
-  body.routing #ctrl{display:none}
-  body.following #levels{top:auto;bottom:16px;transform:none;flex-direction:row;padding:4px}
-  body.following #levels .lvl-title{display:none}
-}
-.ph{padding:16px 18px 12px;border-bottom:1px solid var(--line)}
-.ph .grab{display:none;width:40px;height:5px;border-radius:3px;background:#d5dce4;margin:-6px auto 10px}
-@media (max-width:899px){.ph .grab{display:block}}
+.ph{padding:16px 18px 12px;border-bottom:1px solid var(--line);touch-action:none}
+.ph .grabzone{display:none;margin:-12px -16px 0;padding:12px 0 0;cursor:grab}
+.ph .grab{width:40px;height:5px;border-radius:3px;background:#d5dce4;margin:-6px auto 10px}
 .ph .to{font-size:19px;font-weight:650;line-height:1.25;display:flex;gap:10px;align-items:flex-start}
 .ph .to .x{margin-left:auto}
 .ph .from{font-size:13px;color:var(--ink2);margin-top:4px}
@@ -808,6 +800,27 @@ body.following #top{display:none}
 #follow .fb button:disabled{opacity:.35;cursor:default}
 #follow .prog{height:4px;background:rgba(255,255,255,.12)}
 #follow .prog div{height:100%;background:#5fb3ff;width:0;transition:width .3s}
+.fgps{display:none;align-items:center;gap:8px;padding:0 16px 12px;font-size:13.5px;line-height:1.3}
+.fgps.on{display:flex}
+.fgps i{width:10px;height:10px;border-radius:50%;background:#59d98a;flex:none;font-style:normal}
+.fgps.weak i{background:#f2b63c}.fgps.bad i{background:#ff7a6e}.fgps.idle i{background:#8fa3b5}
+.fgps span{opacity:.92}
+.fgps button{margin-left:auto;flex:none;border:0;border-radius:9px;background:#5fb3ff;color:#06243a;font-weight:700;padding:8px 12px;font-size:13.5px;cursor:pointer}
+.gps{position:absolute;width:0;height:0}
+.gps .cone{position:absolute;left:-34px;top:-34px;width:68px;height:68px;border-radius:50%;background:conic-gradient(from -32deg,rgba(26,115,232,.55) 0 64deg,transparent 64deg);-webkit-mask:radial-gradient(circle,transparent 10px,#000 11px,transparent 34px);mask:radial-gradient(circle,transparent 10px,#000 11px,transparent 34px);display:none}
+.gps.hd .cone{display:block}
+.gps .dot{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.45)}
+.gps.stale .dot{background:#8a97a6}
+#floorAsk{position:fixed;inset:0;z-index:3500;background:rgba(15,25,38,.45);display:none;align-items:flex-end;justify-content:center}
+#floorAsk.on{display:flex}
+#floorAsk .fa{background:#fff;border-radius:20px 20px 0 0;width:min(520px,100%);padding:20px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:var(--shadow)}
+@media (min-width:900px){#floorAsk{align-items:center}#floorAsk .fa{border-radius:20px}}
+#floorAsk h3{margin:0 0 4px;font-size:19px}
+#floorAsk p{margin:0 0 14px;font-size:14px;color:var(--ink2)}
+#floorAsk .fal{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+#floorAsk .fal button{height:62px;border-radius:14px;border:1.5px solid var(--line);background:#fff;font-size:20px;font-weight:700;color:var(--ink);cursor:pointer}
+#floorAsk .fal button small{display:block;font-size:11.5px;font-weight:600;color:var(--ink3);margin-top:1px}
+#floorAsk .fal button.cur{border-color:var(--brand);background:#eef8fb;color:var(--brand)}
 /* map labels */
 .lbl{width:max-content;white-space:nowrap;font-size:12px;font-weight:600;color:#26323f;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff;pointer-events:none;transform:translate(-50%,-50%);line-height:1.1;text-align:center}
 .lbl.big{font-size:14px;font-weight:700;letter-spacing:.2px}
@@ -838,6 +851,35 @@ body.following #top{display:none}
 @keyframes sp{to{transform:rotate(360deg)}}
 .routeAnt{stroke-dasharray:2 14;animation:ant 1s linear infinite}
 @keyframes ant{to{stroke-dashoffset:-16}}
+@media (max-width:899px){
+  #panel{left:0;right:0;bottom:0;height:var(--sheet,300px);max-height:86dvh;border-radius:20px 20px 0 0;transition:height .25s ease;padding-bottom:env(safe-area-inset-bottom)}
+  #panel.drag{transition:none}
+  #panel.peek .steps,#panel.peek .opts{display:none}
+  body.routing #top .brand{display:none}
+  body.routing #chips{display:none}
+  body.routing #legendBtn,body.routing #legend{display:none}
+  body.routing #lvlbanner{display:none}
+  body.routing #levels{top:126px;transform:none;flex-direction:row;padding:4px;border-radius:14px}
+  body.routing #levels .lvl-title{display:none}
+  body.routing #levels .lvl{width:38px;height:36px;font-size:15px}
+  body.routing #ctrl{bottom:calc(var(--sheet,300px) + 12px)}
+  body.routing #ctrl #zin,body.routing #ctrl #zout,body.routing #ctrl #compass{display:none}
+  body.following #levels{display:none}
+  body.following #ctrl{bottom:calc(var(--fh,200px) + 22px + env(safe-area-inset-bottom))}
+  #follow{top:auto;bottom:calc(10px + env(safe-area-inset-bottom));width:calc(100% - 20px)}
+  #follow .fb button{height:58px;font-size:17px}
+  #follow .ft{font-size:20px}
+  .ph{padding:12px 16px 12px}
+  .ph .grab{margin:-2px auto 10px;width:44px}
+  .ph .grabzone{display:block}
+  .btn{height:50px;font-size:16px}
+  .lvl{width:46px;height:44px}
+  .fab{width:48px;height:48px}
+  .row{height:54px}
+  .chip{padding:9px 14px 9px 9px;font-size:14.5px}
+  .res{padding:13px 14px}
+  #results{max-height:52dvh}
+}
 </style>
 </head>
 <body>
@@ -859,6 +901,7 @@ body.following #top{display:none}
 
 <div id="levels"><div class="lvl-title">LEVEL</div></div>
 <div id="ctrl">
+  <button class="fab" id="locBtn" title="My location"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3"/></svg></button>
   <button class="fab" id="compass" title="North"><svg width="26" height="26" viewBox="0 0 26 26"><g id="needle"><path d="M13 3l4 10h-8z" fill="#d93025"/><path d="M13 23l-4-10h8z" fill="#9aa6b4"/><text x="13" y="2.6" font-size="0" /></g></svg></button>
   <button class="fab" id="zin" title="Zoom in"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
   <button class="fab" id="zout" title="Zoom out"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
@@ -869,7 +912,7 @@ body.following #top{display:none}
 
 <div id="panel">
   <div class="ph">
-    <div class="grab"></div>
+    <div class="grabzone"><div class="grab"></div></div>
     <div class="to"><span id="pTo"></span><button class="iconbtn x" id="closeRoute" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="from" id="pFrom"></div>
     <div class="sum"><span class="t" id="pTime"></span><span class="d" id="pDist"></span><span class="f" id="pFloors"></span></div>
@@ -882,8 +925,10 @@ body.following #top{display:none}
 <div id="follow">
   <div class="prog"><div id="fprog"></div></div>
   <div class="fi"><div class="fic" id="fIcon"></div><div><div class="ft" id="fText"></div><div class="fd" id="fSub"></div></div></div>
+  <div class="fgps" id="fGps"></div>
   <div class="fb"><button id="fPrev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>Back</button><button id="fExit">Overview</button><button id="fNext">Next<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button></div>
 </div>
+<div id="floorAsk"><div class="fa"><h3>Which floor are you on?</h3><p>GPS shows where you are on the map, but it cannot tell floors apart.</p><div class="fal" id="faList"></div><button class="btn sec" id="faCancel" style="width:100%">Cancel</button></div></div>
 <div id="toast"></div>
 
 <script>/* Leaflet 1.9.4 (c) Volodymyr Agafonkin, BSD-2-Clause */
@@ -913,7 +958,8 @@ const CAT = {
   lift:{col:'var(--c-lift)',hex:'#3f5568',name:'Lifts'},
   stair:{col:'var(--c-stair)',hex:'#8d6e63',name:'Stairs'},
   circ:{col:'var(--c-circ)',hex:'#6b7a8a',name:'Concourse'},
-  room:{col:'var(--c-room)',hex:'#6b7a8a',name:'Room'}
+  room:{col:'var(--c-room)',hex:'#6b7a8a',name:'Room'},
+  gps:{col:'#1a73e8',hex:'#1a73e8',name:'Your location'}
 };
 const ICON = {
   entrance:'<path d="M10 4h8a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-8"/><path d="M4 12h10m-4-4 4 4-4 4"/>',
@@ -934,6 +980,7 @@ const ICON = {
   slightright:'<path d="M9 20v-6l7-7m0 6V7h-6"/>',
   uturn:'<path d="M8 20V9a4 4 0 0 1 8 0v4m-4-1 4 4 4-4"/>',
   start:'<circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="8"/>',
+  gps:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3"/>',
   arrive:'<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/>'
 };
 function svg(name, size=18, col='currentColor', w=2.2){return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${ICON[name]||ICON.room}</svg>`}
@@ -1112,7 +1159,7 @@ function run(l,slot,sources,goal,targets){
   return {d,p,reached:false};
 }
 function trace(p,i){const out=[];let n=0;while(i>=0&&n++<5e6){out.push(i);i=p[i]}return out.reverse()}
-function snap(l,cx,cy){const g=G[l];const W=g.W,H=g.H,C=g.c;let best=-1,bd=1e9;for(let r=0;r<=40&&best<0;r++){for(let y=cy-r;y<=cy+r;y++)for(let x=cx-r;x<=cx+r;x++){if(x<0||y<0||x>=W||y>=H)continue;if(Math.max(Math.abs(x-cx),Math.abs(y-cy))!==r)continue;const c=C[y*W+x];if(c>0&&c<20){const dd=(x-cx)**2+(y-cy)**2;if(dd<bd){bd=dd;best=y*W+x}}}}return best}
+function snap(l,cx,cy,R){R=R||40;const g=G[l];const W=g.W,H=g.H,C=g.c;let best=-1,bd=1e9;for(let r=0;r<=R&&best<0;r++){for(let y=cy-r;y<=cy+r;y++)for(let x=cx-r;x<=cx+r;x++){if(x<0||y<0||x>=W||y>=H)continue;if(Math.max(Math.abs(x-cx),Math.abs(y-cy))!==r)continue;const c=C[y*W+x];if(c>0&&c<20){const dd=(x-cx)**2+(y-cy)**2;if(dd<bd){bd=dd;best=y*W+x}}}}return best}
 onmessage=(e)=>{const m=e.data;
  if(m.type==='init'){for(const l in m.grids){G[l]={W:m.grids[l].W,H:m.grids[l].H,c:m.grids[l].c};MAXN=Math.max(MAXN,G[l].W*G[l].H)}
    // warm up: allocate both buffers and let the JIT compile the search loop on a short search
@@ -1120,7 +1167,7 @@ onmessage=(e)=>{const m=e.data;
    for(const slot of [0,1]){for(const l of ['1','0']){const g=G[l];if(!g)continue;const a=open(g,0.2,0.55),b=open(g,0.6,0.5);if(a>=0&&b>=0)run(l,slot,[[a,0]],b,null)}}
    postMessage({type:'ready'});return}
  if(m.type==='route'){const t0=performance.now();const {from,to,cores,stepFree,id}=m;
-  const s=snap(from.l,from.cx,from.cy),t=snap(to.l,to.cx,to.cy);
+  const s=snap(from.l,from.cx,from.cy,from.r),t=snap(to.l,to.cx,to.cy,to.r);
   if(s<0||t<0){postMessage({type:'route',id,ok:false,why:'off'});return}
   const legs=[];let best=null;
   if(from.l===to.l){const r=run(from.l,0,[[s,0]],t,null);if(r.reached){best={cost:r.d[t],legs:[{l:from.l,cells:trace(r.p,t)}]}}}
@@ -1312,7 +1359,8 @@ async function computeRoute(){
   const fromLevel = FROM.core ? (FROM.levels.includes(toLevel) ? toLevel : FROM.l) : FROM.l;
   const toXY = TO.core ? TO.core.at[toLevel] : null, fromXY = FROM.core ? FROM.core.at[fromLevel] : null;
   const fc = fromXY || cellOf(fromLevel, FROM.x, FROM.y), tc = toXY || (TO.ax!=null ? [TO.ax, TO.ay] : cellOf(toLevel, TO.x, TO.y));
-  const R = await routeReq({l:fromLevel, cx:fc[0], cy:fc[1]}, {l:toLevel, cx:tc[0], cy:tc[1]}, stepFree);
+  if (isPhone()) setSheet('peek');
+  const R = await routeReq({l:fromLevel, cx:fc[0], cy:fc[1], r: FROM.gps ? 130 : 40}, {l:toLevel, cx:tc[0], cy:tc[1]}, stepFree);
   if (!R.ok){ ROUTE=null; STEPS=[]; drawRoute(); $('#pTime').textContent='No route found'; $('#steps').innerHTML = `<div class="step"><div class="st">${R.why==='off'?'That point is not inside a walkable part of the hospital.':'These two places are not connected on the plans. Try a nearby place, or allow stairs.'}</div></div>`; return; }
   R.geom = R.legs.map(lg => ({l:lg.l, P:smooth(lg.l, lg.cells)}));
   const toPt = Object.assign({}, TO, {l:toLevel}); if (TO.core){ const xy2 = cellXY(toLevel, TO.core.at[toLevel][1]*D.levels[toLevel].W + TO.core.at[toLevel][0]); toPt.x = xy2[0]; toPt.y = xy2[1]; }
@@ -1325,6 +1373,7 @@ async function computeRoute(){
   $('#pDist').textContent = fmtM(dist);
   $('#pFloors').textContent = R.coreObj ? `via ${R.coreObj.name}` : `stays on ${LEVEL_NAMES[fromLevel]}`;
   renderSteps(); stepIdx = -1;
+  if (isPhone()) setSheet('peek');   // measure again now the summary is filled in
   document.querySelectorAll('.lvl').forEach(b=>b.classList.toggle('has', R.geom.some(g=>g.l===+b.dataset.l)));
   setLevel(R.geom[0].l);
   fitRoute();
@@ -1337,7 +1386,20 @@ function fitRoute(){
   map.fitBounds(b, Object.assign({maxZoom:2.5}, fitOpts()));
 }
 function panelPad(){ const wide = innerWidth >= 900; return wide ? [60,60] : [40,40]; }
-function fitOpts(){ const wide = innerWidth>=900; return wide ? {paddingTopLeft:[440,80], paddingBottomRight:[80,60]} : {paddingTopLeft:[30,130], paddingBottomRight:[70, innerHeight*0.6+20]}; }
+const isPhone = () => innerWidth < 900;
+function fitOpts(){ return !isPhone() ? {paddingTopLeft:[440,80], paddingBottomRight:[80,60]} : {paddingTopLeft:[30,180], paddingBottomRight:[40, ($('#panel').classList.contains('on') ? $('#panel').offsetHeight : 0) + 24]}; }
+/* phone bottom sheet: peek (summary + buttons) or open (steps) */
+let sheetState = 'peek';
+function setSheet(state){ sheetState = state; const p = $('#panel'); p.classList.toggle('peek', state==='peek');
+  const h = state==='peek' ? p.querySelector('.ph').offsetHeight + (parseFloat(getComputedStyle(p).paddingBottom)||0) : Math.round(innerHeight*0.66);
+  document.documentElement.style.setProperty('--sheet', h+'px'); }
+(() => { const ph = document.querySelector('#panel .ph'); let y0 = null, h0 = 0, moved = false;
+  ph.addEventListener('touchstart', e => { if (!isPhone() || e.target.closest('button')) return; y0 = e.touches[0].clientY; h0 = $('#panel').offsetHeight; moved = false; }, {passive:true});
+  ph.addEventListener('touchmove', e => { if (y0==null) return; const dy = e.touches[0].clientY - y0; if (Math.abs(dy) > 6){ moved = true; $('#panel').classList.add('drag'); $('#panel').classList.remove('peek'); document.documentElement.style.setProperty('--sheet', Math.max(110, Math.min(innerHeight*0.86, h0-dy))+'px'); } }, {passive:true});
+  ph.addEventListener('touchend', () => { if (y0==null) return; const h = $('#panel').offsetHeight; $('#panel').classList.remove('drag'); if (moved) setSheet(h > h0+30 ? 'open' : h < h0-30 ? 'peek' : sheetState); y0 = null; });
+  ph.querySelector('.grabzone').addEventListener('click', () => { if (isPhone()) setSheet(sheetState==='peek' ? 'open' : 'peek'); });
+  addEventListener('resize', () => { if (isPhone() && $('#panel').classList.contains('on')) setSheet(sheetState); });
+})();
 function renderSteps(){
   const box = $('#steps'); box.innerHTML = '';
   STEPS.forEach((s,i) => {
@@ -1389,19 +1451,28 @@ function showStep(i, follow){
   const el = document.querySelector(`.step[data-i="${i}"]`); if (el) el.scrollIntoView({block:'nearest', behavior:'smooth'});
   const lv = s.core ? s.l : s.geom.l;
   if (lv !== curLevel) setLevel(lv); else drawRoute();
-  const pts = s.geom.P.map(p=>ll(p[0],p[1]));
-  if (s.core || pts.length < 2 || s.d < 3){ map.flyTo(pts[pts.length-1], Math.max(map.getZoom(), 2.75), {duration:.6}); }
-  else map.flyToBounds(L.latLngBounds(pts), Object.assign({maxZoom:3, duration:.6}, follow ? {paddingTopLeft:[40,170], paddingBottomRight:[70,40]} : fitOpts()));
+  if (!follow && isPhone() && sheetState!=='peek') setSheet('peek');
   if (follow){
     $('#fIcon').innerHTML = svg(s.icon, 30, '#fff', 2.2);
     $('#fText').textContent = s.text;
     $('#fSub').textContent = (s.sub||'') + (s.core?'':` · ${LEVEL_NAMES[s.l]}`);
-    $('#fPrev').disabled = i===0; $('#fNext').innerHTML = i===STEPS.length-1 ? 'Done' : 'Next<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>';
+    $('#fPrev').disabled = i===0; $('#fNext').innerHTML = i===STEPS.length-1 ? 'Done' : (s.core ? `I\u2019m on Level ${s.toLevel}` : 'Next') + '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>';
     $('#fprog').style.width = ((i+1)/STEPS.length*100)+'%';
+    GPS.remain = null; GPS.vote = null; updateFollowGps();
+    document.documentElement.style.setProperty('--fh', $('#follow').offsetHeight+'px');
   }
+  const pts = s.geom.P.map(p=>ll(p[0],p[1]));
+  const fpad = isPhone() ? {paddingTopLeft:[36,50], paddingBottomRight:[36, $('#follow').offsetHeight + 40]} : {paddingTopLeft:[40,190], paddingBottomRight:[70,40]};
+  if (follow && GPS.track && GPS.show && gpsFresh() && GPS.onsite){ map.flyTo(ll(...GPS.show), Math.max(map.getZoom(), 2.5), {duration:.5}); }
+  else if (s.core || pts.length < 2 || s.d < 3){ map.flyTo(pts[pts.length-1], Math.max(map.getZoom(), 2.75), {duration:.6}); }
+  else map.flyToBounds(L.latLngBounds(pts), Object.assign({maxZoom:3, duration:.6}, follow ? fpad : fitOpts()));
 }
-function startFollow(){ if (!STEPS.length) return; document.body.classList.add('following'); $('#follow').classList.add('on'); $('#panel').classList.remove('on'); showStep(Math.max(0, stepIdx), true); }
-function endFollow(){ document.body.classList.remove('following'); $('#follow').classList.remove('on'); $('#panel').classList.add('on'); fitRoute(); }
+let wakeLock = null;
+function startFollow(){ if (!STEPS.length) return; document.body.classList.add('following'); $('#follow').classList.add('on'); $('#panel').classList.remove('on');
+  if (GPS.on) GPS.track = true; GPS.off = 0;
+  if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => wakeLock = w).catch(()=>{});
+  showStep(Math.max(0, stepIdx), true); }
+function endFollow(){ document.body.classList.remove('following'); $('#follow').classList.remove('on'); $('#panel').classList.add('on'); if (wakeLock){ wakeLock.release().catch(()=>{}); wakeLock = null; } if (isPhone()) setSheet('peek'); fitRoute(); }
 $('#startFollow').onclick = startFollow;
 $('#fNext').onclick = () => { if (stepIdx >= STEPS.length-1) endFollow(); else showStep(stepIdx+1, true); };
 $('#fPrev').onclick = () => showStep(Math.max(0, stepIdx-1), true);
@@ -1442,22 +1513,26 @@ function renderResults(list, head){
   const q = norm(active==='to' ? $('#toInput').value : $('#fromInput').value).split(' ').filter(Boolean);
   const hi = s => { let h = esc(s); for (const t of q){ if (t.length<2) continue; h = h.replace(new RegExp('('+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig'), '<mark>$1</mark>'); } return h; };
   box.innerHTML = (head?`<div class="reshead">${head}</div>`:'') + list.map((p,i)=>{ const cat = CAT[p.c]||CAT.room;
-    return `<div class="res" data-i="${i}"><div class="ic" style="background:${cat.hex}">${svg(p.c,17,'#fff',2.3)}</div><div><div class="nm">${hi(p.n)}</div><div class="sub">${p.core? (p.core.kind==='lift'?'Lift':'Stairs')+' · levels '+p.levels.join(', ') : cat.name + ' · ' + LEVEL_NAMES[p.l]}</div></div>${p.core?'':`<span class="lv">L${p.l}</span>`}</div>`; }).join('');
+    return `<div class="res" data-i="${i}"><div class="ic" style="background:${cat.hex}">${svg(p.c,17,'#fff',2.3)}</div><div><div class="nm">${hi(p.n)}</div><div class="sub">${p.gpsOpt ? 'Uses your phone\u2019s GPS' : p.core? (p.core.kind==='lift'?'Lift':'Stairs')+' · levels '+p.levels.join(', ') : cat.name + ' · ' + LEVEL_NAMES[p.l]}</div></div>${(p.core||p.gpsOpt)?'':`<span class="lv">L${p.l}</span>`}</div>`; }).join('');
   box.classList.add('on');
-  box.querySelectorAll('.res').forEach(e => e.onmousedown = ev => { ev.preventDefault(); choose(lastRes[+e.dataset.i]); });
+  box.querySelectorAll('.res').forEach(e => e.onpointerdown = ev => { ev.preventDefault(); choose(lastRes[+e.dataset.i]); });
 }
-function featured(){ return PLACES.filter(p=>p.f); }
+const GPS_OPT = {id:'gps', n:'My location', c:'gps', gpsOpt:true, _n:'my location', _k:'my location gps here'};
+function featured(which){ const f = PLACES.filter(p=>p.f); return which==='from' ? [GPS_OPT].concat(f) : f; }
 function choose(p){
   $('#results').classList.remove('on');
+  if (p.gpsOpt){ $('#fromInput').blur(); useGpsAsFrom(); return; }
   if (active === 'from'){ FROM = p; $('#fromInput').value = p.n; $('#fromInput').blur(); if (TO) computeRoute(); return; }
   TO = p; $('#toInput').value = p.n; $('#toInput').blur(); $('#clearBtn').style.display='grid';
+  $('#search').classList.add('route');
+  if (!FROM && GPS.on && GPS.raw && GPS.onsite && GPS.acc <= 40 && gpsFresh()){ useGpsAsFrom(); return; }   // start from where the phone is
   if (!FROM) { FROM = byId[DEFAULT_FROM]; }
-  $('#fromInput').value = FROM.n; $('#search').classList.add('route');
+  $('#fromInput').value = FROM.n;
   computeRoute();
 }
 function bindInput(inp, which){
-  inp.addEventListener('focus', () => { active = which; const v = inp.value; if (!v || (which==='to' && TO && v===TO.n) || (which==='from' && FROM && v===FROM.n)) { inp.select(); renderResults(featured().concat(which==='from'?[]:[]), which==='from'?'Start from':'Popular places'); } else renderResults(search(v)); });
-  inp.addEventListener('input', () => { active = which; const v = inp.value; renderResults(v ? search(v) : featured(), v?'':'Popular places'); $('#clearBtn').style.display = $('#toInput').value ? 'grid' : 'none'; });
+  inp.addEventListener('focus', () => { active = which; const v = inp.value; if (!v || (which==='to' && TO && v===TO.n) || (which==='from' && FROM && v===FROM.n)) { inp.select(); renderResults(featured(which), which==='from'?'Start from':'Popular places'); } else renderResults(search(v)); });
+  inp.addEventListener('input', () => { active = which; const v = inp.value; renderResults(v ? search(v) : featured(which), v?'':(which==='from'?'Start from':'Popular places')); $('#clearBtn').style.display = $('#toInput').value ? 'grid' : 'none'; });
   inp.addEventListener('blur', () => setTimeout(()=>$('#results').classList.remove('on'), 120));
   inp.addEventListener('keydown', e => {
     const items = [...document.querySelectorAll('#results .res')];
@@ -1505,6 +1580,175 @@ for (const [ic, name, fn] of CHIPS){
   $('#chips').appendChild(b);
 }
 
+/* ---------- GPS: a "you are here" dot, tracking, and automatic steps in Follow mode ----------
+   GPS is good outdoors and near entrances, weak deep inside, and never knows the floor.
+   So: the dot snaps to the route when it is close, steps advance on their own only when the fix is good,
+   floor changes are confirmed by hand, and Next always works. */
+const gpsLayer = L.layerGroup().addTo(map);
+const GPS = {on:false, id:null, raw:null, show:null, acc:null, t:0, hd:null, track:false, marker:null, circle:null, onsite:false, first:true, off:0, wantFrom:false, remain:null, vote:null, paused:false};
+const ONSITE = (x, y) => x > -80 && x < 440 && y > -40 && y < 350;
+const gpsFresh = () => GPS.raw && Date.now() - GPS.t < 12000;
+function gpsWatch(){ GPS.id = navigator.geolocation.watchPosition(onGps, onGpsErr, {enableHighAccuracy:true, maximumAge:1500, timeout:25000}); }
+function gpsStart(){
+  if (!('geolocation' in navigator)){ toast('Location is not available on this device'); return false; }
+  if (GPS.on) return true;
+  GPS.on = true; GPS.first = true; GPS.off = 0; $('#locBtn').classList.add('on');
+  gpsWatch(); startCompass(); updateFollowGps(); return true;
+}
+function gpsStop(){
+  if (GPS.id != null) navigator.geolocation.clearWatch(GPS.id);
+  Object.assign(GPS, {on:false, id:null, raw:null, show:null, track:false, marker:null, circle:null, wantFrom:false, remain:null});
+  gpsLayer.clearLayers(); $('#locBtn').classList.remove('on','track'); updateFollowGps();
+}
+function onGpsErr(e){
+  if (e.code === 1){ gpsStop(); toast('Location was refused. Allow location for this site in your browser settings.'); }
+  else if (!GPS.raw) toast(e.code === 2 ? 'No location signal here yet' : 'Still looking for a location signal');
+  updateFollowGps();
+}
+function onGps(p){
+  const [x, y] = fromGeo(p.coords.latitude, p.coords.longitude);
+  GPS.raw = [x, y]; GPS.acc = p.coords.accuracy || 50; GPS.t = Date.now(); GPS.onsite = ONSITE(x, y);
+  if (GPS.first){
+    GPS.first = false;
+    if (!GPS.onsite) toast('You do not appear to be at CUH yet');
+    if (GPS.wantFrom){ GPS.wantFrom = false; useGpsAsFrom(); }
+  }
+  gpsTick();
+}
+function projPoly(P, x, y){
+  let best = {d:Infinity, s:0, pt:P[0], L:0}, acc = 0;
+  for (let k=1; k<P.length; k++){
+    const ax=P[k-1][0], ay=P[k-1][1], vx=P[k][0]-ax, vy=P[k][1]-ay; const L2 = vx*vx+vy*vy, Ls = Math.sqrt(L2);
+    let t = L2 ? ((x-ax)*vx + (y-ay)*vy)/L2 : 0; t = t<0 ? 0 : t>1 ? 1 : t;
+    const px = ax+vx*t, py = ay+vy*t, d = Math.hypot(x-px, y-py);
+    if (d < best.d){ best.d = d; best.s = acc + Ls*t; best.pt = [px, py]; }
+    acc += Ls;
+  }
+  best.L = acc; return best;
+}
+function gpsTick(){
+  if (!GPS.raw) return;
+  const [x, y] = GPS.raw; const fresh = gpsFresh(); const tol = Math.max(GPS.acc, 8) + 8;
+  const following = document.body.classList.contains('following');
+  let show = GPS.raw, legProj = null;
+  if (ROUTE && GPS.onsite){
+    const lv = following && STEPS[stepIdx] ? STEPS[stepIdx].l : curLevel;
+    const leg = ROUTE.geom.find(g => g.l === lv);
+    if (leg){ legProj = projPoly(leg.P, x, y); if (legProj.d <= tol && lv === curLevel) show = legProj.pt; }
+  }
+  GPS.show = show;
+  if (!GPS.marker){
+    GPS.circle = L.circle(ll(x, y), {radius:10, color:'#1a73e8', weight:1, opacity:.35, fillColor:'#1a73e8', fillOpacity:.10, interactive:false}).addTo(gpsLayer);
+    GPS.marker = L.marker(ll(...show), {icon:L.divIcon({className:'', html:'<div class="gps"><div class="cone"></div><div class="dot"></div></div>', iconSize:[0,0]}), interactive:false, zIndexOffset:3000}).addTo(gpsLayer);
+  }
+  GPS.circle.setLatLng(ll(x, y)); GPS.circle.setRadius(Math.min(GPS.acc, 80)); GPS.marker.setLatLng(ll(...show));
+  const el = GPS.marker.getElement();
+  if (el){ const g = el.querySelector('.gps'); g.classList.toggle('stale', !fresh); g.classList.toggle('hd', GPS.hd != null);
+    if (GPS.hd != null) g.querySelector('.cone').style.transform = `rotate(${NORTH_DEG + GPS.hd}deg)`; }
+  $('#locBtn').classList.toggle('track', GPS.track);
+  if (GPS.track && GPS.onsite && fresh && !playing) map.panTo(ll(...show), {animate:true, duration:.4});
+  if (following && fresh) gpsFollow(legProj, tol);
+  updateFollowGps();
+}
+function gpsFollow(legProj, tol){
+  const s = STEPS[stepIdx]; if (!s || !GPS.onsite) return;
+  const [x, y] = GPS.raw; const good = GPS.acc <= 25;
+  GPS.off = (good && legProj && legProj.d > Math.max(GPS.acc, 10) + 20) ? GPS.off + 1 : 0;
+  GPS.remain = null;
+  if (!good || s.core || s.icon === 'arrive') return;        // floor changes and arrival are confirmed by hand
+  const hasLen = st => st && !st.core && st.l === s.l && st.geom.P.length > 1 && st.d > 0.5;
+  const pc = hasLen(s) ? projPoly(s.geom.P, x, y) : null;
+  if (pc && pc.d <= tol) GPS.remain = Math.max(0, pc.L - pc.s);
+  const n1 = STEPS[stepIdx+1], n2 = STEPS[stepIdx+2];
+  let want = null;
+  // close to the lifts / the destination: go to that step, even if a couple of short steps are left before it
+  let kEnd = -1, tail = 0;
+  for (let k = stepIdx+1; k < STEPS.length; k++){ const st = STEPS[k]; if (st.core || st.icon === 'arrive'){ kEnd = k; break; } tail += st.d; }
+  if (kEnd > 0 && tail < 12){ const E = STEPS[kEnd].geom.P[0];
+    const near = STEPS[kEnd].core ? Math.max(6, Math.min(tol, 10)) : 7;
+    if (Math.hypot(x-E[0], y-E[1]) <= near && (kEnd > stepIdx+1 || !pc || pc.L - pc.s < 6)) want = kEnd; }
+  if (want == null && n1){
+    if (hasLen(n1)){
+      const pn = projPoly(n1.geom.P, x, y); const dc = pc ? pc.d : Infinity;
+      if (pn.d <= tol && pn.s > 2.5 && (pn.d + 1.5 < dc || (pc && pc.L - pc.s < 1.5))) want = stepIdx + 1;
+      if (hasLen(n2)){ const p2 = projPoly(n2.geom.P, x, y); if (p2.d <= tol && p2.s > 4 && p2.d + 3 < Math.min(dc, pn.d)) want = stepIdx + 2; }
+    }
+  }
+  if (want == null){ GPS.vote = null; return; }
+  GPS.vote = GPS.vote && GPS.vote.k === want ? {k:want, n:GPS.vote.n+1} : {k:want, n:1};   // two fixes in a row must agree
+  if (GPS.vote.n >= 2){ GPS.vote = null; showStep(want, true); if (navigator.vibrate) navigator.vibrate(60); }
+}
+function updateFollowGps(){
+  const box = $('#fGps'); if (!box) return;
+  if (!document.body.classList.contains('following')){ box.classList.remove('on'); return; }
+  const s = STEPS[stepIdx]; let cls = 'idle', txt = '', btn = '';
+  if (!GPS.on){ txt = 'Turn on location and the steps move on as you walk.'; btn = '<button id="fGpsOn">Use GPS</button>'; }
+  else if (!GPS.raw){ txt = 'Finding your location…'; }
+  else if (!GPS.onsite){ cls = 'bad'; txt = 'GPS puts you outside CUH. Tap Next as you go.'; }
+  else if (!gpsFresh()){ cls = 'bad'; txt = 'GPS signal lost. Tap Next as you go.'; }
+  else if (GPS.acc > 25){ cls = 'weak'; txt = `GPS is weak in here (±${Math.round(GPS.acc)} m). Tap Next as you go.`; }
+  else if (GPS.off >= 3){ cls = 'bad'; txt = 'You seem to be off the route.'; btn = '<button id="fReroute">Re-route</button>'; }
+  else if (s && s.core){ cls = ''; txt = 'GPS cannot see floors. Tap the button when you get there.'; }
+  else { cls = ''; txt = `GPS ±${Math.round(GPS.acc)} m · following you`; }
+  box.className = 'fgps on ' + cls; box.innerHTML = `<i></i><span>${txt}</span>${btn}`;
+  const a = document.getElementById('fGpsOn'); if (a) a.onclick = () => { if (gpsStart()) GPS.track = true; };
+  const b = document.getElementById('fReroute'); if (b) b.onclick = reroute;
+  if (s && !s.core){ $('#fSub').textContent = (GPS.remain != null && GPS.acc <= 25 ? `${fmtM(GPS.remain)} to go` : (s.sub||'')) + ` · ${LEVEL_NAMES[s.l]}`; }
+  document.documentElement.style.setProperty('--fh', $('#follow').offsetHeight+'px');
+}
+async function reroute(){
+  if (!GPS.raw || !TO) return; const s = STEPS[stepIdx]; const lv = s ? s.l : curLevel;
+  FROM = Object.assign(pointPlace(lv, GPS.raw[0], GPS.raw[1], 'My location'), {gps:true}); $('#fromInput').value = 'My location';
+  GPS.off = 0; toast('Finding a new route from where you are…');
+  await computeRoute(); if (ROUTE){ stepIdx = 0; startFollow(); }
+}
+/* start from the phone's position: GPS gives the spot, the person gives the floor */
+function askFloor(cb){
+  const box = $('#faList'); box.innerHTML = '';
+  for (const l of [0,1,2,3,4,5]){ const b = document.createElement('button'); b.innerHTML = `${l}<small>${LEVEL_NOTE[l] || 'Level '+l}</small>`; if (l === curLevel) b.className = 'cur';
+    b.onclick = () => { $('#floorAsk').classList.remove('on'); cb(l); }; box.appendChild(b); }
+  $('#faCancel').onclick = () => $('#floorAsk').classList.remove('on');
+  $('#floorAsk').classList.add('on');
+}
+function useGpsAsFrom(){
+  if (!GPS.on){ if (!gpsStart()) return; }
+  if (!GPS.raw){ GPS.wantFrom = true; toast('Finding your location…'); return; }
+  if (!GPS.onsite){ toast('You do not appear to be at CUH. Choose a starting point instead.'); if (TO && !FROM){ FROM = byId[DEFAULT_FROM]; $('#fromInput').value = FROM.n; computeRoute(); } return; }
+  askFloor(l => {
+    FROM = Object.assign(pointPlace(l, GPS.raw[0], GPS.raw[1], 'My location'), {gps:true});
+    $('#fromInput').value = 'My location'; $('#search').classList.add('route'); GPS.track = true;
+    if (l !== curLevel) setLevel(l);
+    if (TO) computeRoute(); else { map.setView(ll(...GPS.raw), Math.max(map.getZoom(), 2)); toast('Start set to where you are. Now search for a destination.'); }
+  });
+}
+/* compass heading for the blue cone (iPhone asks permission; must follow a tap) */
+let compassOn = false;
+function startCompass(){
+  if (compassOn || typeof DeviceOrientationEvent === 'undefined') return;
+  const h = e => { let hd = null;
+    if (e.webkitCompassHeading != null) hd = e.webkitCompassHeading;
+    else if (e.absolute && e.alpha != null) hd = 360 - e.alpha;
+    if (hd == null) return;
+    hd += (screen.orientation && screen.orientation.angle) || 0;
+    if (GPS.hd == null || Math.abs(((hd - GPS.hd + 540) % 360) - 180) > 4){ GPS.hd = (hd + 360) % 360; const el = GPS.marker && GPS.marker.getElement(); if (el){ const g = el.querySelector('.gps'); g.classList.add('hd'); g.querySelector('.cone').style.transform = `rotate(${NORTH_DEG + GPS.hd}deg)`; } } };
+  const add = () => { compassOn = true; addEventListener('deviceorientationabsolute', h); addEventListener('deviceorientation', h); };
+  if (typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().then(r => { if (r === 'granted') add(); }).catch(()=>{});
+  else add();
+}
+$('#locBtn').onclick = () => {
+  if (!GPS.on){ if (gpsStart()){ GPS.track = true; toast('Finding your location…'); } return; }
+  if (!GPS.raw){ toast('Still finding your location…'); return; }
+  if (!GPS.onsite){ toast('You do not appear to be at CUH'); return; }
+  if (GPS.track && !document.body.classList.contains('following')){ gpsStop(); toast('Location off'); return; }
+  GPS.track = true; map.setView(ll(...(GPS.show || GPS.raw)), Math.max(map.getZoom(), 2.25), {animate:true}); $('#locBtn').classList.add('track');
+};
+map.on('dragstart', () => { if (GPS.track){ GPS.track = false; $('#locBtn').classList.remove('track'); } });
+setInterval(() => { if (GPS.on && GPS.raw) gpsTick(); }, 4000);   // notice a lost signal
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden){ if (GPS.on && GPS.id != null){ navigator.geolocation.clearWatch(GPS.id); GPS.id = null; GPS.paused = true; } }
+  else if (GPS.paused){ GPS.paused = false; if (GPS.on) gpsWatch(); if (document.body.classList.contains('following') && navigator.wakeLock) navigator.wakeLock.request('screen').then(w => wakeLock = w).catch(()=>{}); }
+});
+
 /* ---------- tap the map ---------- */
 map.on('click', e => {
   if (document.body.classList.contains('following')) return;
@@ -1551,6 +1795,7 @@ setLevel(1);
       return pointPlace(m[2], m[0], m[1], q.get('at') || 'You are here'); }
     return null; };
   const f = parsePlace(q.get('from')), t = parsePlace(q.get('to'));
+  if (!f && !t && isPhone()) map.setView(ll(100, 182), 1.25);   // phones open on the main entrance and concourse, not the whole site
   if (f){ FROM = f; $('#fromInput').value = f.n; $('#search').classList.add('route'); setLevel(f.l); map.setView(ll(f.x,f.y), 2); }
   if (t){ active='to'; choose(t); }
 })();
