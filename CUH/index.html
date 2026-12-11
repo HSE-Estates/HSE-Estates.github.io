@@ -8,6 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="CUH Wayfinder">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>CUH Wayfinder</title>
 <style>/* Leaflet 1.9.4, BSD-2-Clause, bundled so the app needs no CDN */
 /* required styles */
@@ -821,6 +822,14 @@ body.following #top{display:none}
 #floorAsk .fal button{height:62px;border-radius:14px;border:1.5px solid var(--line);background:#fff;font-size:20px;font-weight:700;color:var(--ink);cursor:pointer}
 #floorAsk .fal button small{display:block;font-size:11.5px;font-weight:600;color:var(--ink3);margin-top:1px}
 #floorAsk .fal button.cur{border-color:var(--brand);background:#eef8fb;color:var(--brand)}
+.installbtn{margin-left:auto;display:flex;align-items:center;gap:6px;border:0;border-radius:999px;background:var(--brand);color:#fff;font-size:13.5px;font-weight:650;padding:9px 14px 9px 11px;box-shadow:0 2px 8px rgba(11,110,138,.35);cursor:pointer;white-space:nowrap}
+.installbtn:hover{background:var(--brand2)}
+#iosAdd{position:fixed;inset:0;z-index:3500;background:rgba(15,25,38,.45);display:none;align-items:flex-end;justify-content:center}
+#iosAdd.on{display:flex}
+#iosAdd .fa{background:#fff;border-radius:20px 20px 0 0;width:min(520px,100%);padding:20px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:var(--shadow)}
+#iosAdd h3{margin:0 0 10px;font-size:19px}
+#iosAdd ol{margin:0 0 16px;padding-left:22px;font-size:15.5px;line-height:1.7;color:var(--ink)}
+#iosAdd ol svg{vertical-align:-4px;margin:0 2px}
 /* map labels */
 .lbl{width:max-content;white-space:nowrap;font-size:12px;font-weight:600;color:#26323f;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff;pointer-events:none;transform:translate(-50%,-50%);line-height:1.1;text-align:center}
 .lbl.big{font-size:14px;font-weight:700;letter-spacing:.2px}
@@ -890,6 +899,7 @@ body.following #top{display:none}
   <div class="brand">
     <div class="mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.6"/></svg></div>
     <div class="txt"><b>CUH Wayfinder</b><small>Cork University Hospital · indoor map</small></div>
+    <button id="installBtn" class="installbtn" style="display:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19h14"/></svg><span>Install app</span></button>
   </div>
   <div class="search" id="search">
     <div class="row" id="fromRow"><span class="dot from"></span><input id="fromInput" placeholder="Choose a starting point" autocomplete="off"><button class="iconbtn" id="swapBtn" title="Swap start and destination"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 4 3 8M7 4l4 4M17 20V4m0 16-4-4m4 4 4-4"/></svg></button></div>
@@ -929,6 +939,7 @@ body.following #top{display:none}
   <div class="fb"><button id="fPrev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>Back</button><button id="fExit">Overview</button><button id="fNext">Next<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button></div>
 </div>
 <div id="floorAsk"><div class="fa"><h3>Which floor are you on?</h3><p>GPS shows where you are on the map, but it cannot tell floors apart.</p><div class="fal" id="faList"></div><button class="btn sec" id="faCancel" style="width:100%">Cancel</button></div></div>
+<div id="iosAdd"><div class="fa"><h3>Add CUH Wayfinder to your phone</h3><ol><li>Tap the Share button <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1a73e8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m-4 4 4-4 4 4M6 11H5v9h14v-9h-1"/></svg> in Safari.</li><li>Scroll down and choose <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>. Open it from the new icon.</li></ol><button class="btn sec" id="iosAddClose" style="width:100%">Close</button></div></div>
 <div id="toast"></div>
 
 <script>/* Leaflet 1.9.4 (c) Volodymyr Agafonkin, BSD-2-Clause */
@@ -1781,6 +1792,29 @@ $('#legendBtn').onclick = () => $('#legend').classList.toggle('on');
 $('#legend').innerHTML = '<h4>Map key</h4>' + [
   ['#fffdf8','Corridors and waiting areas'],['#d7e8f7','Clinical and treatment'],['#d8efdf','Wards and bays'],['#e7e0f3','Offices'],['#d3eef0','Toilets and changing'],['#fbe1c6','Restaurant and café'],['#f4ddeb','Chapel'],['#e3e6ea','Stores and plant'],['#dce8d6','Courtyards and roofs'],['#dadfe5','Other buildings (not CUH)']
 ].map(([c,t])=>`<div><span class="sw" style="background:${c}"></span>${t}</div>`).join('') + '<h4 style="margin-top:12px">Departments</h4>' + [...new Map((D.zones||[]).map(z=>[z.name, z.col])).entries()].map(([n,c])=>`<div><span class="sw" style="background:${c};opacity:.75"></span>${esc(n)}</div>`).join('') + '<div style="margin-top:10px;font-size:11.5px;color:var(--ink3);max-width:220px">Drawn from the 2018 fire survey plans. Check signage on site.</div>';
+
+/* ---------- install: offered only on the staff link (#install or #staff), never on public links or QR codes ---------- */
+(() => {
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const staff = /^#(install|staff)\b/i.test(location.hash);
+  if (!(standalone || staff) || !/^https?:$/.test(location.protocol)) return;
+  const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest'; document.head.appendChild(l);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (standalone) return;
+  const btn = $('#installBtn'), label = btn.querySelector('span');
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let deferred = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; });
+  addEventListener('appinstalled', () => { btn.style.display = 'none'; toast('Installed. Open it from your home screen.'); });
+  if (ios) label.textContent = 'Add to phone';
+  btn.style.display = 'flex';
+  $('#iosAddClose').onclick = () => $('#iosAdd').classList.remove('on');
+  btn.onclick = async () => {
+    if (deferred){ deferred.prompt(); const r = await deferred.userChoice; deferred = null; if (r.outcome === 'accepted') btn.style.display = 'none'; }
+    else if (ios) $('#iosAdd').classList.add('on');
+    else toast('Open the browser menu and choose Install app or Add to Home screen');
+  };
+})();
 
 /* ---------- start ---------- */
 buildLevelButtons();
