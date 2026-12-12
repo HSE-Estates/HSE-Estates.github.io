@@ -714,8 +714,9 @@ button{font-family:inherit;touch-action:manipulation}
 .chip i{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal}
 .chip:hover{background:#f6f9fc}
 /* results */
-#results{display:none;margin-top:8px;background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);max-height:min(56vh,460px);overflow:auto}
+#results{display:none;margin-top:8px;background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);max-height:min(56vh,460px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 #results.on{display:block}
+body.searching #top{z-index:1003}   /* the open list sits in front of the level, location and zoom buttons */
 .res{display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer;border-bottom:1px solid #f0f3f6}
 .res:last-child{border-bottom:0}
 .res:hover,.res.sel{background:#f3f8fb}
@@ -1580,13 +1581,13 @@ function renderResults(list, head){
   box.innerHTML = (head?`<div class="reshead">${head}</div>`:'') + list.map((p,i)=>{ const cat = CAT[p.c]||CAT.room;
     return `<div class="res" data-i="${i}"><div class="ic" style="background:${cat.hex}">${svg(p.c,17,'#fff',2.3)}</div><div><div class="nm">${hi(p.n)}</div><div class="sub">${p.gpsOpt ? 'Uses your phone\u2019s GPS' : p.signOpt ? 'Exact spot and floor from a wall sign' : p.core? (p.core.kind==='lift'?'Lift':'Stairs')+' · levels '+p.levels.join(', ') : cat.name + ' · ' + LEVEL_NAMES[p.l]}</div></div>${(p.core||p.gpsOpt||p.signOpt)?'':`<span class="lv">L${p.l}</span>`}</div>`; }).join('');
   box.classList.add('on');
-  box.querySelectorAll('.res').forEach(e => e.onpointerdown = ev => { ev.preventDefault(); choose(lastRes[+e.dataset.i]); });
+  box.querySelectorAll('.res').forEach(e => e.onclick = () => choose(lastRes[+e.dataset.i]));   // a tap picks; a drag scrolls the list
 }
 const GPS_OPT = {id:'gps', n:'My location', c:'gps', gpsOpt:true, _n:'my location', _k:'my location gps here'};
 const SIGN_OPT = {id:'scan', n:'Scan a sign', c:'sign', signOpt:true, _n:'scan a sign', _k:'scan a sign qr code number here'};
 function featured(which){ const f = PLACES.filter(p=>p.f); return which==='from' ? [GPS_OPT].concat(SIGNS_UP ? [SIGN_OPT] : [], f) : f; }
 function choose(p){
-  $('#results').classList.remove('on');
+  resHeld = false; $('#results').classList.remove('on');
   if (p.gpsOpt){ $('#fromInput').blur(); useGpsAsFrom(); return; }
   if (p.signOpt){ $('#fromInput').blur(); openScan(); return; }
   if (active === 'from'){ FROM = p; $('#fromInput').value = p.n; $('#fromInput').blur(); if (TO) computeRoute(); return; }
@@ -1600,7 +1601,7 @@ function choose(p){
 function bindInput(inp, which){
   inp.addEventListener('focus', () => { active = which; const v = inp.value; if (!v || (which==='to' && TO && v===TO.n) || (which==='from' && FROM && v===FROM.n)) { inp.select(); renderResults(featured(which), which==='from'?'Start from':'Popular places'); } else renderResults(search(v)); });
   inp.addEventListener('input', () => { active = which; const v = inp.value; renderResults(v ? search(v) : featured(which), v?'':(which==='from'?'Start from':'Popular places')); $('#clearBtn').style.display = $('#toInput').value ? 'grid' : 'none'; });
-  inp.addEventListener('blur', () => setTimeout(()=>$('#results').classList.remove('on'), 120));
+  inp.addEventListener('blur', () => setTimeout(()=>{ if (!resHeld) $('#results').classList.remove('on'); }, 160));
   inp.addEventListener('keydown', e => {
     const items = [...document.querySelectorAll('#results .res')];
     if (e.key==='ArrowDown'){ selIdx = Math.min(items.length-1, selIdx+1); }
@@ -1610,6 +1611,21 @@ function bindInput(inp, which){
     e.preventDefault(); items.forEach((x,i)=>x.classList.toggle('sel', i===selIdx)); items[selIdx]?.scrollIntoView({block:'nearest'});
   });
 }
+/* the results list: a finger or the mouse on it keeps it open (so a slow tap or a scroll does not close it);
+   a mouse press does not take focus from the search box; the list is sized to the screen above the keyboard */
+let resHeld = false;
+(() => { const box = $('#results');
+  box.addEventListener('pointerdown', e => { resHeld = true; if (e.pointerType === 'mouse') e.preventDefault(); });
+  const off = () => setTimeout(() => { resHeld = false; }, 400);
+  box.addEventListener('pointerup', off); box.addEventListener('pointercancel', off);
+  box.addEventListener('scroll', () => { resHeld = true; off(); }, {passive:true});
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#results') && !e.target.closest('.row input') && box.classList.contains('on') && document.activeElement && !document.activeElement.matches('.row input')) box.classList.remove('on'); });
+  const fit = () => { const vv = window.visualViewport; const h = vv ? vv.height : innerHeight; const top = box.getBoundingClientRect().top || 120;
+    box.style.maxHeight = Math.max(160, Math.min(isPhone() ? h * 0.9 : 460, h - top - 10)) + 'px'; };
+  if (window.visualViewport){ visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit); }
+  addEventListener('resize', fit);
+  new MutationObserver(() => { const on = box.classList.contains('on'); document.body.classList.toggle('searching', on); if (on) fit(); }).observe(box, {attributes:true, attributeFilter:['class']});
+})();
 bindInput($('#toInput'), 'to'); bindInput($('#fromInput'), 'from');
 $('#clearBtn').onclick = () => { clearRoute(); $('#toInput').value=''; $('#toInput').focus(); };
 $('#swapBtn').onclick = () => { if (!FROM || !TO || TO.core && FROM.core) return; [FROM, TO] = [TO, FROM]; $('#fromInput').value = FROM.n; $('#toInput').value = TO.n; computeRoute(); };
