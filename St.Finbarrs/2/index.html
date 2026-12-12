@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#006354">
 <title>St. Finbarr's Health Campus</title>
+<meta name="author" content="Dave Maher">
 <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/HSE-Estates/HSE-Estates.github.io/refs/heads/main/HSE-Logo-Green-NEW-no-background.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <!-- the app manifest is added by script on the staff link only (#install or #staff),
@@ -930,12 +931,100 @@ textarea.t{min-height:110px;font-family:ui-monospace,Menlo,Consolas,monospace;fo
 .toggle{display:flex;align-items:center;gap:8px;font-size:14.5px;padding:10px 2px;border-bottom:1px solid var(--line)}
 .toggle input{width:20px;height:20px}
 .footer{padding:14px 2px 4px;color:var(--muted);font-size:12px;text-align:center}
+.credit{margin:22px 0 4px;text-align:center;font-size:11px;color:var(--muted);opacity:.7;letter-spacing:.02em}
+.printOnly{display:none}
+.driveCard{background:var(--green-lt);border-radius:14px;padding:12px 14px;margin:10px 0;color:#0a4a40;font-size:14px}
+.driveCard>b{display:block;font-size:15px;margin-bottom:4px}
+.driveCard ol{margin:4px 0 10px;padding-left:20px}
+.driveCard li{margin:3px 0}
+.driveCard .zchip{vertical-align:middle}
+.driveCard .btn{width:100%}
 
 @media print{
-  .topbar,#mapWrap,.grab,.btnRow,.chips,.searchRow,#fabs,.backbtn,.fsExit,.fsStep{display:none !important}
+  .topbar,#mapWrap,.grab,.btnRow,.chips,.searchRow,#fabs,.backbtn,.fsExit,.fsStep,#topSearch,#sideBg,.followBtn{display:none !important}
+  #sheet{position:static !important;display:block !important}
   #sheet{max-height:none;box-shadow:none}
   body{overflow:visible;display:block}
   .sheetBody{overflow:visible}
+  .printOnly{display:block}
+}
+/* ================= CUH-style screen ================= */
+body{display:block}
+#mapWrap{position:fixed;left:0;right:0;top:0;bottom:var(--sheetH,0px);z-index:1}
+/* brand: a white card floating top left; Install / Setup as white pills */
+.topbar{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 10px);z-index:1100;background:none;color:var(--ink);padding:0;pointer-events:none;gap:8px}
+.topbar>*{pointer-events:auto}
+.brand{background:#fff;border-radius:12px;padding:6px;box-shadow:var(--shadow);gap:10px;min-width:0;flex:0 0 auto}
+.topbar .title{background:rgba(255,255,255,.94);border-radius:12px;padding:5px 12px;box-shadow:var(--shadow);backdrop-filter:blur(6px)}
+.title b{font-size:15.5px;color:var(--ink)}
+.title span{font-size:12px;color:var(--muted);opacity:1}
+.brand .title{display:block}
+#brandLogo{height:30px;padding:0;background:none}
+.topbtn{background:#fff;color:var(--green);border:1px solid var(--line);box-shadow:var(--shadow);font-weight:700}
+#btnInstall{background:var(--green);color:#fff;border-color:var(--green)}
+.topbar{display:flex;align-items:center}
+/* the search card, chips and the dropdown list */
+#sideBg{display:none}
+#topSearch{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 62px);z-index:1090;pointer-events:none}
+#topSearch>*{pointer-events:auto}
+.tsCard{background:#fff;border-radius:14px;box-shadow:0 2px 10px rgba(0,50,40,.16),0 8px 24px rgba(0,50,40,.10)}
+#topSearch .searchRow{margin:0;padding:0 6px 0 14px;height:54px;gap:10px}
+.tsIcon{color:var(--muted);flex:0 0 auto}
+#topSearch .searchRow input{border:0;padding:0;height:100%;font-size:16.5px;background:transparent;min-width:0}
+#topSearch .searchRow input:focus{outline:none}
+.tsClear{display:none;width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--muted);align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto}
+.tsClear.on{display:flex}
+#topSearch input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+#topSearch .chips{margin:8px 0 0;padding:2px 2px 6px;scrollbar-width:none}
+#topSearch .chips::-webkit-scrollbar{display:none}
+#topSearch .chip{box-shadow:0 1px 4px rgba(0,50,40,.16);border-color:#fff;font-weight:600}
+#homeDrop{display:none;margin-top:8px;background:#fff;border-radius:14px;box-shadow:0 2px 10px rgba(0,50,40,.16),0 8px 24px rgba(0,50,40,.10);overflow:auto;overscroll-behavior:contain;padding:2px 14px 10px;max-height:60vh}
+body.dropOpen #homeDrop{display:block}
+body.dropOpen #topSearch .chips{display:none}
+/* the bottom panel: place, route and setup only */
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:1000}
+body[data-panel="home"] #sheet{display:none}
+/* on a phone the brand and search step aside while a place or route is open; Back brings them back */
+body:not([data-panel="home"]) .topbar, body:not([data-panel="home"]) #topSearch{display:none}
+body.mapfull #topSearch{display:none !important}
+/* map buttons clear the floating search */
+.mapbtns{top:calc(var(--topH,0px) + 10px)}
+body:not([data-panel="home"]) .mapbtns{top:calc(env(safe-area-inset-top) + 10px)}
+.toast{top:calc(var(--topH,0px) + 12px)}
+.banner{bottom:calc(26px)}
+/* Follow button and card */
+.followBtn{width:100%;margin:12px 0 4px;display:flex;align-items:center;justify-content:center;gap:8px}
+.fsStep{flex-direction:column;align-items:stretch;padding:0;gap:0;background:#0d3b34;overflow:hidden;cursor:default;bottom:calc(env(safe-area-inset-bottom) + 10px)}
+.fsProg{height:4px;background:rgba(255,255,255,.14)}
+.fsProg div{height:100%;width:0;background:#5fd1b8;transition:width .3s}
+.fsMain{display:flex;gap:14px;align-items:center;padding:14px 16px}
+.fsMain .arrow{width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;font-size:28px;flex:0 0 auto}
+.fsMain b{display:block;font-size:19px;line-height:1.3}
+.fsMain span{display:block;font-size:14px;opacity:.85;margin-top:2px}
+.fsBtns{display:flex;border-top:1px solid rgba(255,255,255,.14)}
+.fsBtns button{flex:1;height:54px;border:0;background:transparent;color:#fff;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.fsBtns button+button{border-left:1px solid rgba(255,255,255,.14)}
+.fsBtns button:disabled{opacity:.35;cursor:default}
+body.mapfull.routing .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 150px)}
+/* ---- computer: a side column on the left, the map beside it ---- */
+@media (min-width:900px){
+  #sideBg{display:block;position:fixed;left:0;top:0;bottom:0;width:440px;background:var(--bg);box-shadow:2px 0 14px rgba(0,50,40,.10);z-index:900}
+  #mapWrap{left:440px;bottom:0}
+  .topbar{left:16px;right:auto;width:408px;top:14px}
+  .topbar .title{flex:1 1 auto}
+  #topSearch{left:16px;right:auto;width:408px;top:70px}
+  body:not([data-panel="home"]) .topbar, body:not([data-panel="home"]) #topSearch{display:flex}
+  body:not([data-panel="home"]) #topSearch{display:block}
+  #homeDrop{display:block;max-height:calc(100vh - 200px)}
+  body:not([data-panel="home"]) #homeDrop{display:none}
+  body.dropOpen #topSearch .chips{display:flex}
+  #sheet{left:16px;right:auto;width:408px;top:180px;bottom:14px;max-height:none !important;border-radius:16px;box-shadow:0 2px 10px rgba(0,50,40,.12)}
+  #sheet .grab{display:none}
+  .mapbtns,body:not([data-panel="home"]) .mapbtns{top:14px}
+  .toast{top:14px}
+  body.mapfull #sideBg{display:none}
+  body.mapfull #mapWrap{left:0}
+  .fsStep{left:50%;right:auto;width:560px;transform:translateX(-50%)}
 }
 </style>
 </head>
@@ -962,6 +1051,23 @@ textarea.t{min-height:110px;font-family:ui-monospace,Menlo,Consolas,monospace;fo
   </button>
 </header>
 
+<!-- search, shortcuts and the home list float over the map (a side column on a computer) -->
+<div id="sideBg"></div>
+<div id="topSearch">
+  <div class="tsCard" id="tsCard">
+    <div class="searchRow">
+      <svg class="tsIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Search a block, clinic or service">
+      <button class="tsClear" id="qClear" aria-label="Clear the search" title="Clear"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div id="homeDrop">
+    <div id="results"></div>
+    <p class="credit">Created by Dave Maher</p>
+  </div>
+</div>
+
 <div id="mapWrap">
   <div id="map"></div>
   <div class="mapbtns" id="fabs">
@@ -987,7 +1093,11 @@ textarea.t{min-height:110px;font-family:ui-monospace,Menlo,Consolas,monospace;fo
   <div class="toast" id="mapToast"></div>
   <button class="fsExit" id="fsExit" aria-label="Exit full screen">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>Exit full screen</button>
-  <button class="fsStep" id="fsStep" aria-label="Current step, tap to see all steps"><div class="arrow" id="fsArrow">&uarr;</div><div><b id="fsTitle"></b><span id="fsSub"></span></div></button>
+  <div class="fsStep" id="fsStep">
+    <div class="fsProg"><div id="fsProg"></div></div>
+    <div class="fsMain"><div class="arrow" id="fsArrow">&uarr;</div><div><b id="fsTitle"></b><span id="fsSub"></span></div></div>
+    <div class="fsBtns"><button id="fsPrev"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Back</button><button id="fsOver">Overview</button><button id="fsNext">Next<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></div>
+  </div>
   <div class="banner" id="calibBanner">
     <b>Building positions are estimates</b>
     <div>Placed from the site plan. Two real coordinates will lock the whole campus into place.</div>
@@ -1002,13 +1112,6 @@ textarea.t{min-height:110px;font-family:ui-monospace,Menlo,Consolas,monospace;fo
 
     <!-- ============ HOME ============ -->
     <section class="panel active" id="panel-home">
-      <div class="homeHead">
-        <div class="searchRow">
-          <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Search a block, clinic or service">
-        </div>
-        <div class="chips" id="chips"></div>
-      </div>
-      <div id="results"></div>
     </section>
 
     <!-- ============ PLACE ============ -->
@@ -1044,6 +1147,12 @@ textarea.t{min-height:110px;font-family:ui-monospace,Menlo,Consolas,monospace;fo
         </div>
         <button class="pillbtn" id="btnPrint" style="margin-left:auto">Print</button>
       </div>
+      <div class="driveCard" id="driveCard" style="display:none">
+        <b>Coming by car</b>
+        <ol id="driveSteps"></ol>
+        <button class="btn" id="btnDriveIn">Driving directions to the car entrance</button>
+      </div>
+      <button class="btn followBtn" id="btnFollow"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 2 4.5 20.3l.7.7L12 18l6.8 3 .7-.7z"/></svg>Follow step by step</button>
       <div class="stepNow" id="stepNow">
         <div class="arrow" id="stepArrow">&uarr;</div>
         <div><b id="stepTitle">Start walking</b><span id="stepSub"></span></div>
@@ -1057,6 +1166,7 @@ textarea.t{min-height:110px;font-family:ui-monospace,Menlo,Consolas,monospace;fo
       <h3 class="sec">Step by step</h3>
       <ol class="steps" id="steps"></ol>
       <div class="footer" id="routeFoot"></div>
+      <p class="credit printOnly">St. Finbarr's Health Campus wayfinder &middot; created by Dave Maher</p>
     </section>
 
     <!-- ============ SETUP ============ -->
@@ -11519,7 +11629,8 @@ const SEED = {
     {id:'L1', lat:51.8893426, lng:-8.460337, noFit:true, x:2445, y:1033, name:'Security &middot; Gate Lodge', cat:'service', items:[['','Security'],['','Gate Lodge, at the car entrance']], kw:'security guard gate lodge help'},
     {id:'L2', x:2587, y:1003, name:'Oak Lodge', cat:'service', items:[['','Oak Lodge']], kw:'oak lodge'},
     {id:'L3', x:2237, y:873,  name:'Arbour House', cat:'service', items:[['','Arbour House']], kw:'arbour house addiction'},
-    {id:'M1', x:2225, y:1500, name:'Maintenance &amp; stores', cat:'service', items:[['','Maintenance, workshop and stores']], kw:'maintenance workshop stores yard'}
+    {id:'M1', x:2225, y:1500, name:'Maintenance &amp; stores', cat:'service', items:[['','Maintenance, workshop and stores']], kw:'maintenance workshop stores yard'},
+{id:'M2', lat:51.8873856, lng:-8.4615313, noFit:true, x:2235, y:1520, name:'Maintenance meeting room', cat:'service', items:[['','Meeting room in Maintenance'],['','The door is on the maintenance yard']], kw:'meeting room meetings interview interviews maintenance yard'}
   ],
 
   /* walking network: the real footpaths and roads, see NET above. Saved
@@ -11537,12 +11648,12 @@ const SEED = {
 const ZONES = {
   blue:   {name:'Blue',   place:'Entrance',    col:'#5BB8F0', ink:'#0B2A3A', shape:'circle'},
   orange: {name:'Orange', place:'Central',     col:'#E69F00', ink:'#2B1A00', shape:'triangle'},
-  green:  {name:'Green',  place:'Ravenscourt', col:'#2E7D32', ink:'#FFFFFF', shape:'square'},
-  purple: {name:'Purple', place:"St. Joseph's", col:'#5E2A84', ink:'#FFFFFF', shape:'diamond'}
+  green:  {name:'Green',  place:'East',  col:'#2E7D32', ink:'#FFFFFF', shape:'square'},
+  purple: {name:'Purple', place:'South', col:'#5E2A84', ink:'#FFFFFF', shape:'diamond'}
 };
 const ZONE_OF = {};
 [['blue','CNU B1 B2 B3 B4 B6 B7 B8 B48 B49 B52 L1 L2 L3 P1 P5 E1 E2'],
- ['orange','B11 B12 B15 B19 B20 B47 M1 P6'],
+ ['orange','B11 B12 B15 B19 B20 B47 M1 M2 P6'],
  ['green','B13 B16 B17 B18 B21 B22 B23 B24 P4 P7 P8'],
  ['purple','B26 B32 B33 B34 B35 B36 B37 B38 B41 B51 P2 P3']]
   .forEach(([z,ids])=>ids.split(' ').forEach(id=>ZONE_OF[id]=z));
@@ -12622,7 +12733,7 @@ function startLocate(quiet){
     if(state.autoRoute && state.panel==='place' && state.dest){ state.autoRoute=false; startRoute(); return; }
     /* walked in from the street: hand over from the gate to live directions */
     if(state.offCampus && onCampus(state.me)){
-      state.offCampus=false; state.from=null; state.fromLabel='my location';
+      state.offCampus=false; state.byCar=false; state.from=null; state.fromLabel='my location';
       if(state.panel==='route' && state.dest){ recalc(true); toast('You are on the campus, directions now follow you'); }
     }
     if(state.panel==='route' && state.dest && state.fromLabel==='my location'){
@@ -12684,6 +12795,7 @@ $('#brand').addEventListener('click', ()=>{
 });
 
 function show(panel){
+  document.body.dataset.panel = panel; if(panel!=='home') dropOpen(false);
   if(panel==='home' && state.panel==='route'){ try{ localStorage.removeItem('sfh-dest'); }catch(e){} }
   state.panel=panel;
   document.body.classList.toggle('routing', panel==='route');
@@ -12812,7 +12924,18 @@ function renderRoute(){
   $('#routeWalk').innerHTML = wd ? '<b>Written directions from the main gate:</b> '+esc(wd) : '';
   $('#routeWalk').style.display = wd ? 'block' : 'none';
   const g = state.offCampus;
-  $('#routeFoot').innerHTML = g
+  const dc = $('#driveCard');
+  if(state.byCar && g){
+    const z = zoneOf(g), bits = String(g.name).split(' &middot; ');
+    $('#driveSteps').innerHTML =
+      '<li>Drive in at the <b>car entrance on Douglas Road</b>.</li>'+
+      '<li>Head for <b>'+bits[0]+'</b>'+(bits[1] ? ', the '+(/^(Car park|Main)/.test(bits[1]) ? bits[1].charAt(0).toLowerCase()+bits[1].slice(1) : bits[1]) : '')+(z ? ' '+zoneChip(g) : '')+'.</li>'+
+      '<li>Once you have parked, the steps below follow you from your car.</li>';
+    dc.style.display = 'block';
+  } else dc.style.display = 'none';
+  $('#routeFoot').innerHTML = (state.byCar && g)
+    ? 'These steps start at '+esc(strip(g.name))+'. With your location on, they follow you from wherever you park.'
+    : g
     ? 'You are not on the campus yet, so these directions start at the '+esc(strip(g.name))+'. '+
       '<a href="https://www.google.com/maps/dir/?api=1&travelmode=walking&destination='+pos(g).map(v=>v.toFixed(6)).join(',')+'" target="_blank" rel="noopener">Get walking directions to that gate</a>. Once you are through it, the steps here follow you.'
     : 'Routes follow the real campus roads and footpaths to the side of the building facing the path. If a door is locked or a path is closed, ask at reception in Block 4.';
@@ -12827,7 +12950,11 @@ function paintSteps(cur){
   ).join('');
   const s = steps[cur] || steps[0];
   if(s){ $('#stepTitle').innerHTML=s.title; $('#stepSub').innerHTML=s.sub; $('#stepArrow').innerHTML=s.ico;
-         $('#fsTitle').innerHTML=s.title; $('#fsSub').innerHTML=s.sub; $('#fsArrow').innerHTML=s.ico; }
+         $('#fsTitle').innerHTML=s.title; $('#fsSub').innerHTML=s.sub; $('#fsArrow').innerHTML=s.ico;
+         state.fsIdx = Math.max(0, Math.min(steps.length-1, cur|0));
+         $('#fsProg').style.width = ((state.fsIdx+1)/steps.length*100)+'%';
+         $('#fsPrev').disabled = state.fsIdx===0;
+         $('#fsNext').firstChild.textContent = state.fsIdx>=steps.length-1 ? 'Done' : 'Next'; }
 }
 /* which step is the walker on, based on the live position */
 function updateProgress(){
@@ -12849,8 +12976,12 @@ function updateProgress(){
 }
 function startRoute(){
   let from = currentFrom();
-  state.offCampus = false;
-  if(state.fromLabel==='my location' && state.me && !onCampus(state.me)){
+  state.offCampus = false; state.byCar = false;
+  if(state.trip && state.fromLabel==='my location' && !(state.me && onCampus(state.me))){
+    const p = blockById(state.trip.park);
+    if(p){ state.from=pos(p); state.fromLabel=strip(p.name); state.offCampus=p; state.byCar=true; from=state.from; }
+  }
+  if(!state.byCar && state.fromLabel==='my location' && state.me && !onCampus(state.me)){
     /* start from whichever walk-in gate is nearest the visitor */
     const gates = ['E1'].map(blockById).filter(Boolean)
       .sort((a,b)=>dist(state.me,pos(a))-dist(state.me,pos(b)));
@@ -12861,6 +12992,7 @@ function startRoute(){
   try{ localStorage.setItem('sfh-dest', JSON.stringify({to:state.dest.id, park:state.trip&&state.trip.park||null, t:Date.now()})); }catch(e){}
 }
 function pickFrom(){
+  setTimeout(()=>dropOpen(true), 0);
   const num = b=>parseInt(b.id.replace(/\D/g,''))||999;
   const opts = D.blocks.filter(b=>b.cat==='entrance')
     .concat(D.blocks.filter(b=>b.cat!=='entrance').sort((a,b)=>num(a)-num(b)));
@@ -12908,6 +13040,7 @@ $('#btnDrive').onclick = ()=>{
   window.open('https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+p[0].toFixed(6)+','+p[1].toFixed(6),'_blank');
   toast('Driving to the car entrance on Douglas Road, then walk from the car park');
 };
+$('#btnDriveIn').onclick = ()=> $('#btnDrive').onclick();
 /* share a link that opens straight onto this building, with directions */
 $('#btnShare').onclick = async ()=>{
   const b=state.dest; if(!b) return;
@@ -13001,7 +13134,17 @@ function setFull(on){
 }
 $('#btnFull').onclick = ()=>setFull(!document.body.classList.contains('mapfull'));
 $('#fsExit').onclick = ()=>setFull(false);
-$('#fsStep').onclick = ()=>setFull(false);
+/* the Follow card: Back / Overview / Next step through the route by hand; GPS moves it on as well */
+state.fsIdx = 0;
+function fsShow(i){
+  const st = state.steps||[]; if(!st.length) return;
+  state.fsIdx = Math.max(0, Math.min(st.length-1, i));
+  paintSteps(state.fsIdx);
+  const s = st[state.fsIdx]; if(s && s.ll) map.panTo(s.ll, {animate:true});
+}
+$('#fsPrev').onclick = ()=>fsShow(state.fsIdx-1);
+$('#fsNext').onclick = ()=>{ const st=state.steps||[]; if(state.fsIdx>=st.length-1) setFull(false); else fsShow(state.fsIdx+1); };
+$('#fsOver').onclick = ()=>setFull(false);
 window.addEventListener('popstate', ()=>{ if(document.body.classList.contains('mapfull')) setFull(false); });
 document.addEventListener('fullscreenchange', ()=>{ if(!document.fullscreenElement && document.body.classList.contains('mapfull')) setFull(false); });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && document.body.classList.contains('mapfull')) setFull(false); });
@@ -13042,6 +13185,43 @@ $('#btnInstall').onclick = async ()=>{
 };
 $('#installHelpClose').onclick = ()=>$('#installHelp').classList.add('hide');
 $('#installHelp').addEventListener('click', e=>{ if(e.target.id === 'installHelp') $('#installHelp').classList.add('hide'); });
+/* ---------- the CUH-style screen ---------- */
+function dropOpen(on){ document.body.classList.toggle('dropOpen', !!on); if(on) fitDrop(); }
+function fitDrop(){
+  const d = $('#homeDrop'); if(!d) return;
+  if(window.innerWidth >= 900){ d.style.maxHeight=''; return; }
+  const vv = window.visualViewport, h = vv ? vv.height : window.innerHeight;
+  const top = d.getBoundingClientRect().top || 150;
+  d.style.maxHeight = Math.max(160, h - top - 10) + 'px';
+}
+$('#q').addEventListener('focus', ()=>dropOpen(true));
+$('#q').addEventListener('input', ()=>{ dropOpen(true); $('#qClear').classList.toggle('on', !!$('#q').value); });
+$('#qClear').onclick = ()=>{ $('#q').value=''; $('#qClear').classList.remove('on'); renderHome(); if(window.innerWidth<900) dropOpen(false); else $('#q').focus(); };
+document.addEventListener('click', e=>{ if(e.target.closest('[data-find]')) setTimeout(()=>dropOpen(true), 0); }, true);
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && document.body.classList.contains('dropOpen') && window.innerWidth<900){ dropOpen(false); $('#q').blur(); } });
+$('#map').addEventListener('pointerdown', ()=>{ if(window.innerWidth<900 && !state.pickMode) { dropOpen(false); $('#q').blur(); } });
+if(window.visualViewport){ visualViewport.addEventListener('resize', fitDrop); visualViewport.addEventListener('scroll', fitDrop); }
+window.addEventListener('resize', fitDrop);
+/* the map sits above the bottom panel on a phone, and the buttons clear the floating search */
+(function(){
+  const root = document.documentElement;
+  const measure = ()=>{
+    const phone = window.innerWidth < 900;
+    const sh = $('#sheet'), shown = phone && getComputedStyle(sh).display !== 'none' && !document.body.classList.contains('mapfull');
+    root.style.setProperty('--sheetH', (shown ? sh.getBoundingClientRect().height : 0) + 'px');
+    const ts = $('#topSearch'), tsShown = getComputedStyle(ts).display !== 'none' && phone;
+    const chips = $('#chips');
+    root.style.setProperty('--topH', (tsShown ? Math.round(Math.max($('#tsCard').getBoundingClientRect().bottom, chips.getBoundingClientRect().bottom)) : 0) + 'px');
+    map.invalidateSize();
+  };
+  if(window.ResizeObserver){ const ro = new ResizeObserver(measure); ro.observe($('#sheet')); ro.observe($('#topSearch')); }
+  new MutationObserver(measure).observe(document.body, {attributes:true, attributeFilter:['class','data-panel']});
+  window.addEventListener('resize', measure);
+  setTimeout(measure, 0);
+})();
+$('#btnFollow').onclick = ()=>{ if(!state.steps || !state.steps.length) return; setFull(true); fsShow(state.fsIdx||0); };
+document.body.dataset.panel = state.panel || 'home';
+
 
 /* ---------- scan a campus code from inside the app ----------
    A code scanned with the phone's own camera opens the browser, not the installed app. This reads the same
@@ -13613,7 +13793,14 @@ function boot(){
     if(b){ state.from=pos(b); state.fromLabel=strip(b.name); }
     else if(m){ setFromSpot([+m[1], +m[2]]); if(params.get('at')) state.fromLabel=params.get('at').slice(0,60); }
   }
-  if(to && blockById(to)){
+  const park = params.get('p') || params.get('park');
+  if(to && blockById(to) && park && blockById(park) && /^P[0-9]/.test(park)){
+    /* from a letter: show the drive and the walk from the car park straight away; live
+       directions take over from wherever they are once their location is on the campus */
+    state.trip = {park};
+    openPlace(to); startRoute();
+  }
+  else if(to && blockById(to)){
     openPlace(to);
     if(currentFrom()) startRoute(); else state.autoRoute = true;   /* start as soon as GPS lands */
   }
