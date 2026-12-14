@@ -773,6 +773,11 @@ body.searching #top{z-index:1003}   /* the open list sits in front of the level,
 .sum .t{font-size:26px;font-weight:700;color:var(--start)}
 .sum .d{font-size:15px;color:var(--ink2)}
 .sum .f{font-size:13px;color:var(--ink2)}
+.sum .t,.sum .d{white-space:nowrap}
+.sum .f{min-width:0;line-height:1.25}
+@media (max-width:899px){.sum{gap:12px}}
+.sum .dbtn{margin-left:auto;align-self:center;display:flex;align-items:center;gap:5px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;color:var(--route);cursor:pointer;flex:none}
+.sum .dbtn:hover{background:#f3f7fd}
 .opts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .tog{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;color:var(--ink2)}
 .tog.on{border-color:var(--brand);color:var(--brand);background:#eef8fb;font-weight:600}
@@ -791,6 +796,19 @@ body.searching #top{z-index:1003}   /* the open list sits in front of the level,
 .step .sd{font-size:12.5px;color:var(--ink2);margin-top:3px}
 .step .lvchip{display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 6px;background:#e7eef6;color:var(--ink2);margin-left:6px;vertical-align:1px}
 .step.core .si{background:#e8edf3}
+/* the written list of directions */
+#dirs{position:fixed;inset:0;z-index:1004;background:rgba(10,25,40,.38);display:none;align-items:flex-end;justify-content:center}
+#dirs.on{display:flex}
+#dirs .dbox{background:var(--card);width:100%;max-height:88dvh;border-radius:20px 20px 0 0;display:flex;flex-direction:column;box-shadow:var(--shadow);padding-bottom:env(safe-area-inset-bottom)}
+#dirs .dh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 12px 12px 18px;border-bottom:1px solid var(--line)}
+#dirs .dh b{display:block;font-size:18px}
+#dirs .dh span{display:block;font-size:13px;color:var(--ink2);margin-top:2px}
+#dirs .dl{overflow:auto;padding:6px 0 12px;overscroll-behavior:contain}
+#dirs .step .st{font-size:16px}
+@media (min-width:900px){#dirs{align-items:center}#dirs .dbox{width:520px;max-height:80vh;border-radius:18px}#dirsBtn{display:none}}
+#follow .ftx{flex:1;min-width:0}
+#follow .flist{width:36px;height:36px;border-radius:10px;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;flex:none;cursor:pointer;align-self:flex-start}
+#follow .flist:hover{background:rgba(255,255,255,.24)}
 /* follow card */
 #follow{position:fixed;left:50%;transform:translateX(-50%);top:12px;z-index:1002;width:min(560px,calc(100% - 24px));background:#12324a;color:#fff;border-radius:18px;box-shadow:0 8px 28px rgba(8,25,45,.35);display:none;overflow:hidden}
 #follow.on{display:block}
@@ -965,7 +983,7 @@ body.signs #scanBtn{display:grid}
     <div class="grabzone"><div class="grab"></div></div>
     <div class="to"><span id="pTo"></span><button class="iconbtn x" id="closeRoute" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="from" id="pFrom"></div>
-    <div class="sum"><span class="t" id="pTime"></span><span class="d" id="pDist"></span><span class="f" id="pFloors"></span></div>
+    <div class="sum"><span class="t" id="pTime"></span><span class="d" id="pDist"></span><span class="f" id="pFloors"></span><button class="dbtn" id="dirsBtn" title="Written directions"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Directions</button></div>
     <div class="opts"><button class="tog on" id="stepFree"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 7v4m-2-2 2-2 2 2M12 17v-4m-2 2 2 2 2-2"/></svg>Lifts only (step-free)</button><button class="tog" id="shareBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Copy link</button></div>
     <div class="btnrow"><button class="btn pri" id="startFollow"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 4.5 20.3l.7.7L12 18l6.8 3 .7-.7z"/></svg>Follow step by step</button><button class="btn sec" id="playBtn" style="flex:0 0 120px"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>Preview</button></div>
   </div>
@@ -974,10 +992,11 @@ body.signs #scanBtn{display:grid}
 
 <div id="follow">
   <div class="prog"><div id="fprog"></div></div>
-  <div class="fi"><div class="fic" id="fIcon"></div><div><div class="ft" id="fText"></div><div class="fd" id="fSub"></div></div></div>
+  <div class="fi"><div class="fic" id="fIcon"></div><div class="ftx"><div class="ft" id="fText"></div><div class="fd" id="fSub"></div></div><button class="flist" id="fList" title="All directions" aria-label="All directions"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></button></div>
   <div class="fgps" id="fGps"></div>
   <div class="fb"><button id="fPrev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>Back</button><button id="fExit">Overview</button><button id="fNext">Next<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button></div>
 </div>
+<div id="dirs"><div class="dbox"><div class="dh"><div><b>Directions</b><span id="dSum"></span></div><button class="iconbtn x" id="dClose" title="Close" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="dl" id="dirList"></div></div></div>
 <div id="floorAsk"><div class="fa"><h3>Which floor are you on?</h3><p>GPS shows where you are on the map, but it cannot tell floors apart.</p><div class="fal" id="faList"></div><button class="btn sec" id="faCancel" style="width:100%">Cancel</button></div></div>
 <div id="signAsk"><div class="fa"><h3>Scan a sign</h3><p id="saMsg"></p><div class="cam" id="saCam"><video id="saVideo" playsinline muted></video><div class="frame"></div></div><div class="num"><input id="saNum" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="Sign number" autocomplete="off"><button class="btn pri" id="saGo">Go</button></div><div class="err" id="saErr"></div><button class="btn sec" id="saClose" style="width:100%">Close</button></div></div>
 <div id="getHere"><div class="fa"><h3>Getting to CUH</h3><p id="ghMsg">Drive to the car park nearest where you are going. Google Maps gives the directions; this app takes over once you are on site.</p><div id="ghList"></div><button class="btn sec" id="ghClose" style="width:100%">Close</button></div></div>
@@ -11141,6 +11160,7 @@ const ICON = {
   gps:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3"/>',
   sign:'<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2"/>',
   arrive:'<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/>',
+  list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
   car:'<path d="M5 16V11l2-5h10l2 5v5M5 16h14M5 16v2h2v-2M17 16v2h2v-2M7 11h10"/><circle cx="8" cy="13.5" r=".6"/><circle cx="16" cy="13.5" r=".6"/>'
 };
 function svg(name, size=18, col='currentColor', w=2.2){return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${ICON[name]||ICON.room}</svg>`}
@@ -11418,16 +11438,24 @@ const GENERIC_LM = /^(ward|reception|x-?ray|bay|treatment|clinical|day ward|\d+ 
 const NOTABLE = PLACES.filter(p => !p.core && p.c !== 'circ' && (p.cur || ['clinic','ward','food','faith','entrance'].includes(p.c)) && p.n.length < 40 && (p.cur || !GENERIC_LM.test(p.n)));
 const CIRC_PLACES = PLACES.filter(p => p.c === 'circ');
 function alongName(l, x, y){ for (const p of CIRC_PLACES){ if (p.l===l && Math.hypot(p.x-x, p.y-y) < 30) return p.n; } return null; }
+/* landmarks for the directions: only what a visitor can see or find on a sign. The plans also name rooms
+   ("Ultrasound 2 (Bed)", consultants' rooms) that mean nothing in the corridor, so those are left out. */
+const PUBLIC_LM = /^(restaurant|sandwich deli|coffee( area)?|canteen|chapel|pharmacy|mammography|chemotherapy|pre admission clinic|chest pain clinic|lecture theatre|medical ward|ward \d[a-z])$/i;
+const LANDMARKS = PLACES.filter(p => !p.core && p.c !== 'circ' && (p.cur || PUBLIC_LM.test(p.n.trim())));
+for (const c of D.cores) for (const [lv, a] of Object.entries(c.at)){ if (!a) continue; const l = +lv; const xy = cellXY(l, a[1]*D.levels[l].W + a[0]); LANDMARKS.push({n:c.name, l, x:xy[0], y:xy[1], c:c.kind, coreLm:true}); }
+let LM_SKIP = null;   // the lift or stairs just used: "turn left at the Central Lifts" straight after leaving them says nothing
+function lmName(p){ const n = p.n.replace(/\s*\([^)]*\)$/, '');
+  return (/\d$/.test(n) || /^(ward|unit|mri|mammography|pathology|radiotherapy|radiology|chemotherapy|ophthalmic|renal dialysis|3d)\b/i.test(n)) ? n : 'the ' + n; }
 function landmarkNear(l, x, y, r, exclude){
   let best=null, bd=r*r;
-  for (const p of NOTABLE){ if (p.l!==l || p===exclude || p===FROM || (exclude && p.n===exclude.n) || (FROM && p.n===FROM.n)) continue; const d=(p.x-x)**2+(p.y-y)**2; const w = p.cur?0.5:1; if (d*w<bd){bd=d*w;best=p} }
+  for (const p of LANDMARKS){ if (p.l!==l || p===exclude || p===FROM || p.n===LM_SKIP || (exclude && p.n===exclude.n) || (FROM && p.n===FROM.n)) continue; const d=(p.x-x)**2+(p.y-y)**2; const w = p.cur?0.5:p.coreLm?0.7:1; if (d*w<bd){bd=d*w;best=p} }
   return best;
 }
 /* something to look out for along a straight run: the best-known place within 9 m of the line, away from both ends, and which side it is on */
 function passing(l, P, notA, notB){
   const L = plen(P); let best = null, bs = Infinity;
-  for (const p of NOTABLE){
-    if (p.l !== l || p === notA || p === notB || p === FROM || (notA && p.n === notA.n) || (notB && p.n === notB.n) || (FROM && p.n === FROM.n)) continue;
+  for (const p of LANDMARKS){
+    if (p.l !== l || p === notA || p === notB || p === FROM || p.n === LM_SKIP || (notA && p.n === notA.n) || (notB && p.n === notB.n) || (FROM && p.n === FROM.n)) continue;
     const q = projPoly(P, p.x, p.y); if (q.d > 9 || q.s < 5 || q.s > L - 5) continue;
     const score = q.d * (p.cur ? 0.5 : 1); if (score < bs){ bs = score; best = {p, q}; }
   }
@@ -11448,7 +11476,9 @@ const fmtM = m => m < 10 ? Math.max(1,Math.round(m))+' m' : (Math.round(m/5)*5)+
 function buildSteps(R, fromP, toP){
   const steps = [];
   const legs = R.geom;
+  let arriveSide = null, lastAt = null;   // the same landmark twice in a row ("at the East Stairs", "at the East Stairs") says nothing new
   for (let li=0; li<legs.length; li++){
+    LM_SKIP = li > 0 && R.coreObj ? R.coreObj.name : null;
     const l = legs[li].l; const P = dp(legs[li].P, 1.8);
     // merge tiny segments into turns
     const segs = [];
@@ -11464,8 +11494,9 @@ function buildSteps(R, fromP, toP){
     if (cur) runs.push(cur);
     // fold very short runs (<2.5 m) into neighbours
     for (let k=runs.length-2;k>=1;k--){ if (runs[k].L < 2.5){ const nx = runs[k+1]; nx.pts = runs[k].pts.concat(nx.pts.slice(1)); nx.L += runs[k].L; nx.turn = (runs[k].turn||0) + (nx.turn||0); runs.splice(k,1);} }
-    // fold wiggles: a short jog (< 9 m) whose turn is undone by the next turn becomes part of one straight run
+    const join = k => { const prev = runs[k-1], r = runs[k]; prev.pts = prev.pts.concat(r.pts.slice(1)); prev.L += r.L; prev.h1 = r.h1; runs.splice(k,1); };
     for (let pass=0; pass<3; pass++){
+      // fold wiggles: a short jog (< 9 m) whose turn is undone by the next turn becomes part of one straight run
       for (let k=1; k<runs.length-1; k++){
         const a = runs[k], b = runs[k+1];
         if (a.L < 9 && Math.abs((a.turn||0) + (b.turn||0)) < 30 && Math.abs(a.turn||0) < 70){
@@ -11477,45 +11508,90 @@ function buildSteps(R, fromP, toP){
       // gentle bends (< 40 deg) on runs shorter than 6 m are not worth a step
       for (let k=runs.length-1; k>=1; k--){
         const r = runs[k];
-        if (Math.abs(r.turn||0) < 40 && (r.L < 6 || runs[k-1].L < 6)){ const prev = runs[k-1]; prev.pts = prev.pts.concat(r.pts.slice(1)); prev.L += r.L; prev.h1 = r.h1; runs.splice(k,1); }
+        if (Math.abs(r.turn||0) < 40 && (r.L < 6 || runs[k-1].L < 6)) join(k);
       }
+      // two slight bends the same way close together are one turn: "bear right, bear right" is a right turn
+      for (let k=1; k<runs.length-1; k++){
+        const a = runs[k], b = runs[k+1], ta = a.turn||0, tb = b.turn||0;
+        if (a.L < 15 && ta*tb > 0 && Math.abs(ta) < 55 && Math.abs(tb) < 55){ a.pts = a.pts.concat(b.pts.slice(1)); a.L += b.L; a.h1 = b.h1; a.turn = ta + tb; runs.splice(k+1, 1); k--; }
+      }
+      // a bend too small to call a turn is part of the straight run
+      for (let k=runs.length-1; k>=1; k--){ if (!turnWord(runs[k].turn||0)) join(k); }
+    }
+    // a turn a few metres before the lift is where the lift is: "the lifts are on your left"
+    let liftSide = null;
+    if (li < legs.length-1 && runs.length > 1 && runs[runs.length-1].L < 6){
+      const t = runs[runs.length-1].turn || 0; join(runs.length-1);
+      if (Math.abs(t) >= 28) liftSide = t > 0 ? 'right' : 'left';
+    }
+    // likewise a turn in the last few metres is the side the destination is on
+    if (li === legs.length-1 && runs.length > 1 && runs[runs.length-1].L < 4){
+      const t = runs[runs.length-1].turn || 0; join(runs.length-1);
+      if (Math.abs(t) >= 28) arriveSide = t > 0 ? 'right' : 'left';
     }
     for (let k=0;k<runs.length;k++){
       const r = runs[k]; const a = r.pts[0], b = r.pts[r.pts.length-1];
       const geom = {l, P:r.pts};
-      if (li===0 && k===0){
+      const alongN = r.L > 20 ? alongName(l, (a[0]+b[0])/2, (a[1]+b[1])/2) : null;
+      const along = alongN ? alongN.replace(/ \(.*\)$/,'') : null;
+      if (k===0){
         const lm = landmarkNear(l, b[0], b[1], 14, toP);
+        const pass = r.L > 15 ? passing(l, r.pts, lm, toP) : null;
+        const passTxt = pass ? `passing ${lmName(pass.p)}${pass.side ? ' on your '+pass.side : ''}` : '';
         const dir = compassWord(b[0]-a[0], b[1]-a[1]);
-        steps.push({icon:'start', l, geom, d:r.L, text:`Head ${dir}${lm?` towards ${lm.n}`:''}`, sub:`${fmtM(r.L)} · from ${fromP.n}`});
-        continue;
-      }
-      if (li>0 && k===0){
-        const dir = compassWord(b[0]-a[0], b[1]-a[1]);
-        const lm = landmarkNear(l, b[0], b[1], 14, toP);
-        steps.push({icon:'straight', l, geom, d:r.L, text:`Leave the ${R.coreKind==='lift'?'lift':'stairs'} and head ${dir}${lm?` towards ${lm.n}`:''}`, sub:fmtM(r.L)});
+        const towards = lm ? lmName(lm) : null;
+        if (li===0) steps.push({icon:'start', kind:'start', l, geom, d:r.L, dir, towards, from:fromP.n, along, pass:passTxt, text:`Head ${dir}${towards?` towards ${towards}`:''}`, sub:`${fmtM(r.L)} · from ${fromP.n}`});
+        else steps.push({icon:'straight', kind:'exit', l, geom, d:r.L, dir, towards, along, pass:passTxt, text:`Leave the ${R.coreKind==='lift'?'lift':'stairs'}${towards ? ` and head towards ${towards}` : r.L >= 10 ? ` and head ${dir}` : ''}`, sub:fmtM(r.L)});
         continue;
       }
       let t = r.turn || 0; const tw = turnWord(t) || ['straight','Continue straight'];
       const lm = landmarkNear(l, a[0], a[1], 7, toP);
       const pass = r.L > 15 ? passing(l, r.pts, lm, toP) : null;
-      let text = tw[1] + (lm ? ` at ${lm.n}` : '');
-      const along = r.L > 20 ? alongName(l, (a[0]+b[0])/2, (a[1]+b[1])/2) : null;
-      let sub = `then walk ${fmtM(r.L)}` + (along ? ` along the ${along.replace(/ \(.*\)$/,'')}` : '') + (pass ? `, passing ${pass.p.n}${pass.side ? ' on your '+pass.side : ''}` : '');
-      steps.push({icon:tw[0], l, geom, d:r.L, text, sub, turn:t});
+      let at = lm ? lmName(lm) : null; if (at && at === lastAt) at = null; if (at) lastAt = at;
+      const passTxt = pass ? `passing ${lmName(pass.p)}${pass.side ? ' on your '+pass.side : ''}` : '';
+      const text = tw[1] + (at ? ` at ${at}` : '');
+      const sub = `then walk ${fmtM(r.L)}` + (along ? ` along the ${along}` : '') + (passTxt ? ', '+passTxt : '');
+      steps.push({icon:tw[0], kind:'turn', tw:tw[1], at, along, pass:passTxt, l, geom, d:r.L, text, sub, turn:t});
     }
     if (li < legs.length-1){
       const core = R.coreObj; const nl = legs[li+1].l; const up = nl > l;
-      const last = P[P.length-1];
-      steps.push({icon:core.kind, l, core:true, geom:{l, P:[last,last]}, d:0, text: core.kind==='lift' ? `Take the ${core.name} ${up?'up':'down'} to Level ${nl}` : `Take the ${core.name} ${up?'up':'down'} to Level ${nl}`, sub: `${LEVEL_NAMES[l]} → ${LEVEL_NAMES[nl]}`, toLevel:nl});
+      const last = P[P.length-1]; const name = lmName({n:core.name});
+      steps.push({icon:core.kind, kind:'lift', l, core:true, side:liftSide, coreName:name, geom:{l, P:[last,last]}, d:0, text:`Take ${name} ${up?'up':'down'} to Level ${nl}`, sub:(liftSide ? `On your ${liftSide} · ` : '') + `${LEVEL_NAMES[l]} → ${LEVEL_NAMES[nl]}`, toLevel:nl});
     }
   }
+  LM_SKIP = null;
   // arrival side
   const last = legs[legs.length-1].P; const n = last.length;
   let side = 'ahead';
   if (n >= 2){ const [ax,ay]=last[n-2], [bx,by]=last[n-1]; const vx=bx-ax, vy=by-ay; const wx=toP.x-bx, wy=toP.y-by; const cr = vx*wy - vy*wx; const dist=Math.hypot(wx,wy);
     if (dist > 1.2) side = Math.abs(cr)/(Math.hypot(vx,vy)*dist+1e-9) < 0.4 ? 'ahead' : (cr>0 ? 'on your right' : 'on your left'); }
-  steps.push({icon:'arrive', l:toP.l, geom:{l:toP.l, P:[last[n-1], [toP.x,toP.y]]}, d:0, text:`Arrive at ${toP.n}`, sub: side==='ahead' ? 'It is ahead of you' : `It is ${side}`});
+  if (arriveSide) side = 'on your ' + arriveSide;
+  steps.push({icon:'arrive', kind:'arrive', side, l:toP.l, geom:{l:toP.l, P:[last[n-1], [toP.x,toP.y]]}, d:0, text:`Arrive at ${toP.n}`, sub: side==='ahead' ? 'It is ahead of you' : `It is ${side}`});
   return steps;
+}
+/* the written list: each line is a straight walk and what you do at the end of it, the way Google Maps
+   reads ("Go straight ahead 85 m, then turn left"). Each line points at its walking step for the map. */
+function dirRows(){
+  const rows = []; let lastL = null;
+  for (let i=0; i<STEPS.length; i++){
+    const s = STEPS[i], n = STEPS[i+1];
+    if (s.kind === 'arrive') continue;
+    if (s.kind === 'lift'){ rows.push({i, icon:s.icon, text:s.text, sub:s.sub, core:true}); continue; }
+    const lead = s.kind==='start' ? `Head ${s.dir}` : s.kind==='exit' ? `Leave the ${ROUTE && ROUTE.coreKind==='stair' ? 'stairs' : 'lift'} and go` : s.d < 10 ? 'Go' : 'Go straight ahead';
+    let text = `${lead} ${fmtM(s.d)}`, icon = 'straight';
+    const sub = [];
+    if (s.kind==='start') sub.push(`from ${s.from}`);
+    if (n && n.kind==='turn'){ text += `, then ${n.tw.toLowerCase()}${n.at ? ` at ${n.at}` : ''}`; icon = n.icon; }
+    else if (n && n.kind==='lift') text += ` to ${n.coreName}`;
+    else if (n && n.kind==='arrive'){ text += ` to ${TO.cur || TO.core ? lmName({n:TO.n}) + (TO.n.match(/\s*\([^)]*\)$/)||[''])[0] : TO.n}`; icon = 'arrive'; }
+    if (s.towards && !text.includes(s.towards)) sub.push(`towards ${s.towards}`);
+    if (s.along) sub.push(`along the ${s.along}`);
+    if (s.pass) sub.push(s.pass);
+    if (n && n.kind==='arrive') sub.push(n.side==='ahead' ? 'It is ahead of you' : `It is ${n.side}`);
+    rows.push({i, icon, text, sub:sub.join(' · '), lv: s.l !== lastL ? s.l : null});
+    lastL = s.l;
+  }
+  return rows;
 }
 
 /* ---------- route state ---------- */
@@ -11581,15 +11657,30 @@ function setSheet(state){ sheetState = state; const p = $('#panel'); p.classList
   addEventListener('resize', () => { if (isPhone() && $('#panel').classList.contains('on')) setSheet(sheetState); });
 })();
 function renderSteps(){
-  const box = $('#steps'); box.innerHTML = '';
-  STEPS.forEach((s,i) => {
-    const d = document.createElement('div'); d.className = 'step' + (s.core?' core':''); d.dataset.i = i;
-    d.innerHTML = `<div class="si">${svg(s.icon, 18)}</div><div><div class="st">${esc(s.text)}${s.core?'':`<span class="lvchip">L${s.l}</span>`}</div><div class="sd">${esc(s.sub||'')}</div></div>`;
-    d.onclick = () => showStep(i, false);
-    box.appendChild(d);
-  });
-  const cr = document.createElement('div'); cr.className='credit'; cr.textContent='Created by Dave Maher'; box.appendChild(cr);
+  const rows = dirRows();
+  for (const box of [$('#steps'), $('#dirList')]){
+    box.innerHTML = '';
+    rows.forEach(r => {
+      const d = document.createElement('div'); d.className = 'step' + (r.core?' core':''); d.dataset.i = r.i;
+      d.innerHTML = `<div class="si">${svg(r.icon, 18)}</div><div><div class="st">${esc(r.text)}${r.lv!=null?`<span class="lvchip">L${r.lv}</span>`:''}</div>${r.sub?`<div class="sd">${esc(r.sub)}</div>`:''}</div>`;
+      d.onclick = () => { closeDirs(); showStep(r.i, document.body.classList.contains('following')); };
+      box.appendChild(d);
+    });
+  }
+  const cr = document.createElement('div'); cr.className='credit'; cr.textContent='Created by Dave Maher'; $('#steps').appendChild(cr);
 }
+function openDirs(){
+  if (!STEPS.length) return;
+  $('#dSum').textContent = `To ${TO.n} · ${$('#pDist').textContent} · ${$('#pTime').textContent}`;
+  $('#dirs').classList.add('on');
+  const rows = [...document.querySelectorAll('#dirList .step')];
+  const c = rows.filter(r => +r.dataset.i <= stepIdx).pop();
+  if (c && stepIdx >= 0) c.scrollIntoView({block:'center'}); else $('#dirList').scrollTop = 0;
+}
+function closeDirs(){ $('#dirs').classList.remove('on'); }
+$('#fList').onclick = openDirs; $('#dirsBtn').onclick = openDirs; $('#dClose').onclick = closeDirs;
+$('#dirs').addEventListener('click', e => { if (e.target.id === 'dirs') closeDirs(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#dirs').classList.contains('on')){ closeDirs(); e.stopImmediatePropagation(); } }, true);
 function drawRoute(){
   routeLayer.clearLayers(); markLayer.clearLayers();
   if (TO && !ROUTE){ addPin(TO, 'to'); }
@@ -11635,7 +11726,7 @@ function showStep(i, follow){
   if (follow){
     $('#fIcon').innerHTML = svg(s.icon, 30, '#fff', 2.2);
     $('#fText').textContent = s.text;
-    $('#fSub').textContent = (s.sub||'') + (s.core?'':` · ${LEVEL_NAMES[s.l]}`);
+    $('#fSub').textContent = followSub(i) + (s.core?'':` · ${LEVEL_NAMES[s.l]}`);
     $('#fPrev').disabled = i===0; $('#fNext').innerHTML = i===STEPS.length-1 ? 'Done' : (s.core ? `I\u2019m on Level ${s.toLevel}` : 'Next') + '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>';
     $('#fprog').style.width = ((i+1)/STEPS.length*100)+'%';
     GPS.remain = null; GPS.vote = null;
@@ -11650,6 +11741,10 @@ function showStep(i, follow){
   else if (s.core || pts.length < 2 || s.d < 3){ map.flyTo(pts[pts.length-1], Math.max(map.getZoom(), 2.75), {duration:.6}); }
   else map.flyToBounds(L.latLngBounds(pts), Object.assign({maxZoom:3, duration:.6}, follow ? fpad : fitOpts()));
 }
+/* the Follow card's second line also says what comes at the end of the stretch, as the written list does ("then walk 85 m, then turn left") */
+function stepThen(i){ const s = STEPS[i], nx = STEPS[i+1]; if (!s || s.core || !nx) return '';
+  return nx.kind==='turn' ? `, then ${nx.tw.toLowerCase()}${nx.at ? ` at ${nx.at}` : ''}` : nx.kind==='lift' ? `, then take ${nx.coreName}` : ''; }
+function followSub(i){ const s = STEPS[i]; if (!s) return ''; return s.kind==='start' ? `${fmtM(s.d)}${stepThen(i)} · from ${s.from}` : (s.sub||'') + stepThen(i); }
 let wakeLock = null;
 function startFollow(ev){ if (!STEPS.length) return; document.body.classList.add('following'); $('#follow').classList.add('on'); $('#panel').classList.remove('on');
   if (GPS.on) GPS.track = true; GPS.off = 0;
@@ -11935,7 +12030,7 @@ function updateFollowGps(){
   const c = document.getElementById('fScan'); if (c) c.onclick = openScan;
   const m = document.getElementById('fMotion'); if (m) m.onclick = () => trkStart(true);
   const left = live ? trkRemain() : (GPS.remain != null && GPS.acc <= 25 ? GPS.remain : null);
-  if (s && !s.core){ $('#fSub').textContent = (left != null && s.icon !== 'arrive' ? `${fmtM(left)} to go` + (live && s.sub && /passing/.test(s.sub) ? s.sub.replace(/^.*?, passing/, ', passing') : '') : (s.sub||'')) + ` · ${LEVEL_NAMES[s.l]}`; }
+  if (s && !s.core){ $('#fSub').textContent = (left != null && s.icon !== 'arrive' ? `${fmtM(left)} to go` + (live && s.sub && /passing/.test(s.sub) ? s.sub.replace(/^.*?, passing/, ', passing') : '') + stepThen(stepIdx) : followSub(stepIdx)) + ` · ${LEVEL_NAMES[s.l]}`; }
   document.documentElement.style.setProperty('--fh', $('#follow').offsetHeight+'px');
 }
 async function reroute(){
